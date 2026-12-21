@@ -20,4 +20,5 @@ select = ["E", "W", "F", "I", "B", "UP", "PT"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+plugins = ["pydantic.mypy"]
 files = ["toolshop", "tests"]
