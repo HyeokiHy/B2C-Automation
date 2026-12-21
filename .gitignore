@@ -1,0 +1,23 @@
+# 환경변수 (관리자 계정 등). 예시 파일만 커밋한다.
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 도구 캐시
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 테스트 실행 결과물 (trace, 스크린샷, 리포트)
+test-results/
+allure-results/
+allure-report/
+
+# 로그인 상태 파일 (토큰 포함)
+playwright/.auth/
