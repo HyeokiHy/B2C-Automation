@@ -1,0 +1,4 @@
+# 정적 검사 도구 (CI의 static-checks 단계와 로컬 개발용)
+-r requirements.txt
+ruff==0.17.8
+mypy==2.5.0
