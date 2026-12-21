@@ -6,3 +6,4 @@
 | 번호 | 제목 |
 |---|---|
 | [0001](0001-dependency-management.md) | 의존성은 pip + requirements 파일로 관리 |
+| [0002](0002-response-schema.md) | 응답 스키마는 pydantic으로 엄격하게 검증 |
