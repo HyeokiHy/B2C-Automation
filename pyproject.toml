@@ -1,0 +1,23 @@
+# 이 프로젝트는 패키지로 배포하지 않는다. 의존성은 requirements*.txt에 두고,
+# 여기에는 도구 설정만 모은다.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 등록하지 않은 marker를 쓰면 오타로 보고 실패시킨다.
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+markers = [
+    "api: API 테스트 (브라우저 없이 실행)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W: 스타일, F: 미사용 import 등, I: import 정렬, B: 흔한 버그 패턴, UP: 최신 문법, PT: pytest 관례
+select = ["E", "W", "F", "I", "B", "UP", "PT"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["toolshop", "tests"]
