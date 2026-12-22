@@ -204,7 +204,7 @@ def test_첫_목록이_늦게_도착해도_검색_결과가_유지됨(page: Page
     with precondition():
         # 첫 목록 요청을 붙잡아 두고, 그 사이에 검색을 끝낸다.
         page.route("**/products", held.append)
-        page.goto("/")
+        home.load()
         home.search("pliers")
         expect(home.names).to_have_text(expected)
         assert len(held) == 1, f"붙잡은 요청이 {len(held)}개"

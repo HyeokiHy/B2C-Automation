@@ -17,14 +17,21 @@ class HomePage:
         self.active_page = page.locator(".pagination .active")
         self.next_page = page.locator(".pagination li", has=page.get_by_test_id("pagination-next"))
 
+    def load(self) -> None:
+        """화면을 연다. 사이트가 정상 응답을 주지 않으면 원인을 알 수 있는 오류를 낸다."""
+        with allure.step("홈 화면 열기"):
+            res = self._page.goto("/")
+            if res is None or not res.ok:
+                status = "응답 없음" if res is None else res.status
+                raise RuntimeError(f"사이트가 열리지 않음: {status}, 제목 {self._page.title()!r}")
+
     def open(self) -> None:
         """화면을 열고 첫 목록이 나올 때까지 기다린다.
 
         목록이 나오기 전에 조작하면 늦게 온 첫 응답이 결과를 덮어쓴다(BUG-008).
         """
-        with allure.step("홈 화면 열기"):
-            self._page.goto("/")
-            self.names.first.wait_for()
+        self.load()
+        self.names.first.wait_for()
 
     def names_of_out_of_stock(self) -> Locator:
         """품절 표시가 있는 상품의 이름."""
