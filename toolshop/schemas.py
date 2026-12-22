@@ -79,8 +79,8 @@ class ProductSpec(ResponseModel):
     spec_unit: str | None  # 재질처럼 단위가 없는 사양은 null
 
 
-class ProductBase(ResponseModel):
-    """목록, 검색, 상세에 공통인 필드."""
+class CartProduct(ResponseModel):
+    """장바구니에 포함된 상품. 이미지, 브랜드, 카테고리가 없다."""
 
     id: str
     name: str
@@ -91,6 +91,11 @@ class ProductBase(ResponseModel):
     co2_rating: str | None  # 등급 없이 등록된 상품은 null
     in_stock: bool
     is_eco_friendly: bool
+
+
+class ProductBase(CartProduct):
+    """상품 목록, 검색, 상세에 공통인 필드."""
+
     product_image: ProductImage
     brand: ProductBrand
 
@@ -163,3 +168,143 @@ class AuthErrorResponse(ResponseModel):
     """로그인 실패 응답. 다른 API의 오류(message)와 key가 다르다."""
 
     error: str
+
+
+class ResultResponse(ResponseModel):
+    """장바구니 담기와 수량 변경의 성공 응답."""
+
+    result: str
+
+
+class ValidationErrorResponse(ResponseModel):
+    """장바구니 입력 오류. 가입·주문의 입력 오류와 달리 항목별 오류가 errors 안에 있다."""
+
+    message: str
+    errors: dict[str, list[str]]
+
+
+class CartItem(ResponseModel):
+    id: str
+    cart_id: str
+    product_id: str
+    quantity: int
+    discount_percentage: float | None
+    product: CartProduct
+
+
+class Cart(ResponseModel):
+    """GET /carts/{id}"""
+
+    id: str
+    additional_discount_percentage: float | None
+    lat: float | None
+    lng: float | None
+    cart_items: list[CartItem]
+
+
+class PostalAddress(ResponseModel):
+    """GET /postcode-lookup"""
+
+    street: str
+    house_number: str
+    city: str
+    state: str
+    country: str
+    postcode: str
+
+
+class InvoiceBase(ResponseModel):
+    """주문 생성, 송장 목록, 송장 상세에 공통인 필드."""
+
+    id: str
+    user_id: str
+    invoice_number: str
+    invoice_date: str
+    billing_street: str
+    billing_city: str
+    billing_state: str
+    billing_country: str
+    billing_postal_code: str
+    subtotal: float
+    total: float
+    additional_discount_percentage: float | None
+    additional_discount_amount: float
+
+
+class CreatedInvoice(InvoiceBase):
+    """POST /invoices"""
+
+    created_at: str
+    eco_discount_percentage: float
+    eco_discount_amount: float
+
+
+class InvoiceListProduct(ResponseModel):
+    id: str
+    name: str
+    price: float
+    co2_rating: str | None
+    in_stock: bool
+    is_eco_friendly: bool
+    product_image: ProductImage
+
+
+class InvoiceDetailImage(ResponseModel):
+    id: str
+    by_name: str
+    by_url: str
+
+
+class InvoiceDetailProduct(ResponseModel):
+    id: str
+    name: str
+    description: str | None
+    price: float
+    co2_rating: str | None
+    is_rental: bool
+    in_stock: bool
+    is_eco_friendly: bool
+    product_image: InvoiceDetailImage
+    category: ProductSearchCategory
+    brand: ProductBrand
+
+
+class InvoiceLine[P: ResponseModel](ResponseModel):
+    """송장에 담긴 상품 한 줄. 상품에 포함된 필드가 목록과 상세에서 다르다."""
+
+    id: str
+    invoice_id: str
+    product_id: str
+    unit_price: float
+    quantity: int
+    discount_percentage: float | None
+    discounted_price: float | None
+    product: P
+
+
+class PaymentMethod(ResponseModel):
+    payment_method: str
+
+
+class PaymentDetail(PaymentMethod):
+    payment_details: list[object]  # 추가 입력이 없는 결제 수단(cash-on-delivery)은 빈 목록
+
+
+class InvoiceListItem(InvoiceBase):
+    """GET /invoices의 항목."""
+
+    status: str
+    invoicelines: list[InvoiceLine[InvoiceListProduct]]
+    payment: PaymentMethod
+
+
+class InvoiceDetail(InvoiceBase):
+    """GET /invoices/{id}"""
+
+    status: str
+    status_message: str | None
+    created_at: str
+    eco_discount_percentage: float
+    eco_discount_amount: float
+    invoicelines: list[InvoiceLine[InvoiceDetailProduct]]
+    payment: PaymentDetail
