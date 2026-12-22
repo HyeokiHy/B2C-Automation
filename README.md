@@ -4,7 +4,7 @@ B2C 쇼핑몰 데모 사이트 [Toolshop](https://practicesoftwaretesting.com)�
 E2E·API 테스트 자동화 프로젝트입니다.
 
 - 기술 스택: Python 3.12, pytest, Playwright, pydantic, Allure
-- 상태: 구축 중 (현재 API 테스트와 상품 목록 화면까지)
+- 상태: 구축 중 (현재 API 테스트와 상품 목록·로그인·장바구니 화면까지)
 
 ## 실행 방법
 
