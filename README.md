@@ -6,6 +6,8 @@ E2E·API 테스트 자동화 프로젝트입니다.
 - 기술 스택: Python 3.12, pytest, Playwright, pydantic, Allure
 - 상태: 구축 중 (현재 API 테스트와 상품 목록·로그인·장바구니·내 계정 화면까지)
 
+Toolshop의 개발사(Testsmith)와 관계없는 개인 학습 프로젝트입니다. 공개된 데모 사이트에 요청을 보내며, Toolshop의 소스 코드는 포함하지 않습니다.
+
 ## 실행 방법
 
 ```bash
@@ -69,3 +71,18 @@ PR을 올리기 전에 `pytest -m e2e`를 실행하고 결과를 PR 설명에 �
 주요 결정과 이유는 [docs/decisions](docs/decisions/README.md)에 정리합니다.
 테스트의 근거가 된 실제 API 동작은 [docs/api-behaviors.md](docs/api-behaviors.md)에, 화면 동작은 [docs/ui-behaviors.md](docs/ui-behaviors.md)에 있습니다.
 테스트로 재현한 결함은 [docs/known-bugs.md](docs/known-bugs.md)에 있습니다.
+
+## AI 활용
+
+이 프로젝트는 AI 코딩 도구인 Claude Code와 함께 만들었습니다.
+
+- **직접 한 것**: 실제 사이트를 사용해 보며 결함이 생길 만한 곳을 판단하고,
+  PR마다 테스트 범위와 확인할 내용을 자연어로 지시. 기술 스택과 도구, 단계별 진행 방식,
+  실패한 테스트를 약하게 고쳐 통과시키지 않는다는 원칙, E2E 실행 방식 결정, 각 PR의 머지
+- **AI가 한 것**: 사이트 조사, 테스트 코드와 문서 작성, 테스트 실행과 실패 원인 분석, 커밋과 PR 작성
+
+AI가 작성한 커밋에는 작성자가 Claude로 표시됩니다.
+
+## 라이선스
+
+이 저장소의 코드는 [MIT 라이선스](LICENSE)를 따릅니다. 테스트 대상인 Toolshop에는 별도의 라이선스가 적용됩니다.
