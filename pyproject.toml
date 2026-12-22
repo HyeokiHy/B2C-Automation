@@ -4,9 +4,15 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # 등록하지 않은 marker를 쓰면 오타로 보고 실패시킨다.
-addopts = ["--strict-markers", "--strict-config", "-ra"]
+# 실패한 테스트의 trace는 test-results/에 남긴다.
+addopts = ["--strict-markers", "--strict-config", "-ra", "--tracing=retain-on-failure"]
+filterwarnings = [
+    # pytest-playwright 0.10.0 내부의 fixture 때문에 나오는 경고. 이 프로젝트의 코드와 관계없다.
+    "ignore:Session-scoped fixtures defined as instance methods",
+]
 markers = [
     "api: API 테스트 (브라우저 없이 실행)",
+    "e2e: 브라우저로 실제 화면을 확인하는 테스트",
 ]
 
 [tool.ruff]
