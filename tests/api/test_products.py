@@ -8,27 +8,12 @@ import allure
 import pytest
 
 from toolshop.api import ApiClient
-from toolshop.schemas import Brand, ErrorResponse, Page, ProductBase, ProductDetail, ProductListItem, ProductSearchItem
+from toolshop.products import ProductPage, get_all, get_page
+from toolshop.schemas import Brand, ErrorResponse, Page, ProductDetail, ProductSearchItem
 
 pytestmark = [pytest.mark.api, allure.feature("상품")]
 
-ProductPage = Page[ProductListItem]
 SearchPage = Page[ProductSearchItem]
-
-
-def get_page[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **params: str | int) -> Page[T]:
-    res = api.get(path, params={**params})
-    assert res.status == 200, res.text()
-    return schema.model_validate(res.json())
-
-
-def get_all[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **params: str | int) -> list[T]:
-    """마지막 페이지까지 모두 모은 목록."""
-    first = get_page(api, path, schema, **params)
-    items = first.data
-    for number in range(2, first.last_page + 1):
-        items += get_page(api, path, schema, **params, page=number).data
-    return items
 
 
 def test_상품_목록_첫_페이지가_페이지_정보와_함께_반환됨(api: ApiClient) -> None:
