@@ -13,7 +13,7 @@ from tests.e2e.helpers import precondition
 from toolshop.api import ApiClient
 from toolshop.pages.home_page import HomePage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
-from toolshop.products import ProductPage, get_all
+from toolshop.products import ProductPage, get_all, get_page
 from toolshop.schemas import ProductListItem
 
 pytestmark = [pytest.mark.e2e, allure.feature("상품 목록 화면")]
@@ -51,8 +51,9 @@ def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage
     expect(home.active_page).to_have_text("1")
 
 
-def test_품절_상품에만_품절_표시가_있음(home: HomePage, catalog: list[ProductListItem]) -> None:
-    first_page = catalog[:PER_PAGE]
+def test_품절_상품에만_품절_표시가_있음(api: ApiClient, home: HomePage) -> None:
+    # 목록은 조회 조건마다 따로 캐시되어 재고가 잠시 다를 수 있다. 화면과 같은 조건으로 조회해 비교한다.
+    first_page = get_page(api, "/products", ProductPage, page=1, between="price,1,100", is_rental="false").data
     expect(home.names).to_have_text(names(first_page))
 
     expect(home.names_of_out_of_stock()).to_have_text(names([p for p in first_page if not p.in_stock]))

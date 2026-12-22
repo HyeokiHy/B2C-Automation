@@ -16,7 +16,7 @@ from toolshop.pages.cart_page import CartPage
 from toolshop.pages.header import Header
 from toolshop.pages.login_page import LoginPage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
-from toolshop.products import ProductPage, get_all
+from toolshop.products import ProductPage, get_all, is_in_stock
 from toolshop.schemas import ProductListItem
 from toolshop.users import Account
 
@@ -94,7 +94,8 @@ def test_상세_화면은_잘못된_수량을_담을_수_있는_수량으로_고
 
 
 def test_품절_상품은_담기_버튼이_비활성화됨(page: Page, api: ApiClient) -> None:
-    product = next((p for p in get_all(api, "/products", ProductPage) if not p.in_stock), None)
+    listed = (p for p in get_all(api, "/products", ProductPage) if not p.in_stock)
+    product = next((p for p in listed if not is_in_stock(api, p.id)), None)
     assert product, "품절 상품이 없음"
     detail = ProductDetailPage(page)
 

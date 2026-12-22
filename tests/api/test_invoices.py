@@ -193,11 +193,11 @@ def test_빈_장바구니로는_주문할_수_없음(
 def test_주문_응답의_금액이_조회한_송장의_금액과_같음(
     api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> None:
-    # 실수 계산의 오차는 특정 수량에서만 드러난다. 오차가 생기는 수량을 찾아 쓴다.
-    candidates = (
-        (p, q) for p in products for q in range(2, 100) if Decimal(str(p.price * q)) != Decimal(str(p.price)) * q
+    # 실수 계산의 오차는 특정 수량에서만 드러난다. 주문하면 재고가 줄어들므로 오차가 생기는 가장 적은 수량을 쓴다.
+    quantity, product = min(
+        ((q, p) for p in products for q in range(2, 100) if Decimal(str(p.price * q)) != Decimal(str(p.price)) * q),
+        key=lambda candidate: candidate[0],
     )
-    product, quantity = next(candidates)
     token = get_token(api, customer)
     if add_item(api, cart_id, product.id, quantity).status != 200:
         pytest.fail("준비 단계 실패: 장바구니에 담지 못함")

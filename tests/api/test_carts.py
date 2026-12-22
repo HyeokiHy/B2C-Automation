@@ -34,7 +34,9 @@ def test_상품을_담으면_상품_정보와_수량이_장바구니에_표시�
     [item] = get_cart(api, cart_id).cart_items
     assert (item.cart_id, item.product_id, item.quantity) == (cart_id, product.id, 2)
     # 장바구니의 상품 정보는 상품 목록에서 이미지, 브랜드, 카테고리를 뺀 것과 같다.
-    assert item.product.model_dump() == product.model_dump(exclude={"product_image", "brand", "category"})
+    # 재고는 비교하지 않는다. 장바구니는 현재 값을, 목록은 최대 5분 전의 값을 보여 준다.
+    not_compared = {"product_image", "brand", "category", "in_stock"}
+    assert item.product.model_dump(exclude={"in_stock"}) == product.model_dump(exclude=not_compared)
 
 
 def test_같은_상품을_다시_담으면_수량이_더해지고_다른_상품은_따로_담김(
