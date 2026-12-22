@@ -1,6 +1,7 @@
 # 테스트 실행에 필요한 패키지. 같은 결과를 재현하도록 버전을 고정한다.
 pytest==9.2.0
 pytest-playwright==0.10.0
+allure-pytest==2.16.2
 playwright==1.66.1
 pydantic==2.14.4
 python-dotenv==1.2.4

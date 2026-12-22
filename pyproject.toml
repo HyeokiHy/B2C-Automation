@@ -21,4 +21,6 @@ select = ["E", "W", "F", "I", "B", "UP", "PT"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+# allure는 타입 정보가 없는 함수가 섞여 있어 호출만 허용한다.
+untyped_calls_exclude = ["allure", "allure_commons"]
 files = ["toolshop", "tests"]

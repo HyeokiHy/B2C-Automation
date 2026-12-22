@@ -7,9 +7,11 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+import allure
 import pytest
-from playwright.sync_api import APIRequestContext, APIResponse
+from playwright.sync_api import APIResponse
 
+from toolshop.api import ApiClient
 from toolshop.carts import add_item
 from toolshop.schemas import (
     CreatedInvoice,
@@ -22,17 +24,17 @@ from toolshop.schemas import (
 )
 from toolshop.users import Account, bearer, get_token, register
 
-pytestmark = pytest.mark.api
+pytestmark = [pytest.mark.api, allure.feature("주문")]
 
 
 @pytest.fixture(scope="module")
-def customer(api: APIRequestContext) -> Account:
+def customer(api: ApiClient) -> Account:
     """주문하는 계정. 삭제할 수 없어 데모 데이터가 초기화될 때까지 남는다."""
     return register(api)
 
 
 @pytest.fixture(scope="module")
-def billing(api: APIRequestContext) -> dict[str, str]:
+def billing(api: ApiClient) -> dict[str, str]:
     """주문에 쓸 주소. 실제 주소라도 우편번호 조회 결과와 다르면 거부되어, 조회한 값을 쓴다."""
     res = api.get("/postcode-lookup", params={"country": "NL", "postcode": "1234AB", "house_number": "1"})
     assert res.status == 200, res.text()
@@ -46,9 +48,7 @@ def billing(api: APIRequestContext) -> dict[str, str]:
     }
 
 
-def place_order(
-    api: APIRequestContext, token: str, cart_id: str, billing: dict[str, str], **overrides: object
-) -> APIResponse:
+def place_order(api: ApiClient, token: str, cart_id: str, billing: dict[str, str], **overrides: object) -> APIResponse:
     data = billing | {"payment_method": "cash-on-delivery", "payment_details": {}, "cart_id": cart_id} | overrides
     return api.post("/invoices", headers=bearer(token), data=data)
 
@@ -62,7 +62,7 @@ class Order:
 
 @pytest.fixture
 def order(
-    api: APIRequestContext, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
+    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> Order:
     """상품 2종을 담아 완료한 주문."""
     bought = [(products[0], 2), (products[1], 1)]
@@ -79,7 +79,7 @@ def order(
 
 
 def test_주문하면_금액과_주소가_맞는_송장이_만들어져_목록과_상세에서_조회됨(
-    api: APIRequestContext, customer: Account, billing: dict[str, str], order: Order
+    api: ApiClient, customer: Account, billing: dict[str, str], order: Order
 ) -> None:
     created = order.invoice
     assert created.user_id == customer.id
@@ -104,7 +104,7 @@ def test_주문하면_금액과_주소가_맞는_송장이_만들어져_목록�
         assert {line.product_id: (line.quantity, line.unit_price) for line in invoice.invoicelines} == order.lines
 
 
-def test_다른_사용자의_송장은_조회할_수_없음(api: APIRequestContext, order: Order, user: Account) -> None:
+def test_다른_사용자의_송장은_조회할_수_없음(api: ApiClient, order: Order, user: Account) -> None:
     headers = bearer(get_token(api, user))
 
     res = api.get(f"/invoices/{order.invoice.id}", headers=headers)
@@ -116,14 +116,14 @@ def test_다른_사용자의_송장은_조회할_수_없음(api: APIRequestConte
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
-def test_로그인하지_않으면_송장을_조회하거나_만들_수_없음(api: APIRequestContext, method: str) -> None:
-    res = api.fetch("/invoices", method=method)
+def test_로그인하지_않으면_송장을_조회하거나_만들_수_없음(api: ApiClient, method: str) -> None:
+    res = api.fetch(method, "/invoices")
 
     assert res.status == 401
     assert ErrorResponse.model_validate(res.json()).message == "Unauthorized"
 
 
-def test_필수_항목이_없으면_주문이_거부되고_항목별_오류를_반환함(api: APIRequestContext, user: Account) -> None:
+def test_필수_항목이_없으면_주문이_거부되고_항목별_오류를_반환함(api: ApiClient, user: Account) -> None:
     res = api.post("/invoices", headers=bearer(get_token(api, user)), data={})
 
     assert res.status == 422
@@ -138,7 +138,7 @@ def test_필수_항목이_없으면_주문이_거부되고_항목별_오류를_�
 
 
 def test_지원하지_않는_결제_수단은_거부됨(
-    api: APIRequestContext, user: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
+    api: ApiClient, user: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> None:
     add_item(api, cart_id, products[0].id, 1)
 
@@ -148,7 +148,7 @@ def test_지원하지_않는_결제_수단은_거부됨(
     assert res.json() == {"payment_method": ["The selected payment method is invalid."]}
 
 
-def test_없는_장바구니로는_주문할_수_없음(api: APIRequestContext, customer: Account, billing: dict[str, str]) -> None:
+def test_없는_장바구니로는_주문할_수_없음(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
     res = place_order(api, get_token(api, customer), "does-not-exist", billing)
 
     assert res.status == 404
@@ -156,7 +156,7 @@ def test_없는_장바구니로는_주문할_수_없음(api: APIRequestContext, 
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-005: 거부된 주문이 금액 없는 송장을 남김")
-def test_거부된_주문은_송장을_남기지_않음(api: APIRequestContext, customer: Account, billing: dict[str, str]) -> None:
+def test_거부된_주문은_송장을_남기지_않음(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
     token = get_token(api, customer)
 
     def invoice_count() -> int:
@@ -175,7 +175,7 @@ def test_거부된_주문은_송장을_남기지_않음(api: APIRequestContext, 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-004: 빈 장바구니로 주문하면 0원 송장이 만들어짐")
 def test_빈_장바구니로는_주문할_수_없음(
-    api: APIRequestContext, customer: Account, billing: dict[str, str], cart_id: str
+    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str
 ) -> None:
     res = place_order(api, get_token(api, customer), cart_id, billing)
 
