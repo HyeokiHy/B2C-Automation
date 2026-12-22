@@ -41,10 +41,6 @@ jobs:
     needs: static-checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      # 테스트 계정 삭제용 관리자 계정. 등록하지 않았거나 fork에서 온 PR이면 비어 있고, 삭제만 건너뛴다.
-      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
-      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,5 +50,25 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements.txt
       # 지금은 API 테스트만 있어 브라우저를 설치하지 않는다.
+      # 관리자 계정은 테스트 계정 삭제에만 쓴다. 다른 단계(패키지 설치, 리포트 생성)에는 넘기지 않는다.
+      # 등록하지 않았거나 fork에서 온 PR이면 비어 있고, 삭제만 건너뛴다.
       - name: Run tests
-        run: pytest
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: pytest --alluredir=allure-results
+
+      # 테스트가 실패해도 리포트를 만든다. 서버 없이 열 수 있도록 HTML 파일 하나로 만든다.
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+      - name: Generate Allure report
+        if: ${{ !cancelled() }}
+        run: npx --yes allure@3.34.1 awesome allure-results --single-file --group-by feature --report-name "B2C Automation" -o allure-report
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-report
+          path: allure-report/index.html
+          retention-days: 14
