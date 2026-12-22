@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from toolshop.api import ApiClient
 from toolshop.config import API_URL
+from toolshop.masking import PASSWORD_PREFIX, Secret
 from toolshop.schemas import LoginResponse, RegisteredUser
 
 
@@ -23,9 +24,9 @@ def unique_email() -> str:
     return f"qa-{secrets.token_hex(8)}@example.com"
 
 
-def generate_password() -> str:
+def generate_password() -> Secret:
     """가입 규칙(8자 이상, 대·소문자, 숫자, 기호)을 만족하는 무작위 비밀번호."""
-    return f"Qa#1{secrets.token_urlsafe(12)}"
+    return Secret(f"{PASSWORD_PREFIX}{secrets.token_urlsafe(12)}")
 
 
 def registration_data(**overrides: str) -> dict[str, str]:
@@ -47,15 +48,15 @@ def register(api: ApiClient) -> Account:
     return Account(id=user.id, email=data["email"], password=data["password"])
 
 
-def get_token(api: ApiClient, account: Account) -> str:
+def get_token(api: ApiClient, account: Account) -> Secret:
     res = api.post("/users/login", data={"email": account.email, "password": account.password})
     if res.status != 200:
         raise RuntimeError(f"테스트 계정 로그인 실패: {res.status} {res.text()}")
-    return LoginResponse.model_validate(res.json()).access_token
+    return Secret(LoginResponse.model_validate(res.json()).access_token)
 
 
 def bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": Secret(f"Bearer {token}")}
 
 
 class AdminError(Exception):
