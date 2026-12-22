@@ -1,7 +1,7 @@
 """상품 목록 API 호출."""
 
 from toolshop.api import ApiClient
-from toolshop.schemas import Page, ProductBase, ProductListItem
+from toolshop.schemas import Page, ProductBase, ProductDetail, ProductListItem
 
 ProductPage = Page[ProductListItem]
 
@@ -19,3 +19,10 @@ def get_all[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **
     for number in range(2, first.last_page + 1):
         items += get_page(api, path, schema, **params, page=number).data
     return items
+
+
+def is_in_stock(api: ApiClient, product_id: str) -> bool:
+    """상품 상세의 재고. 목록과 상세는 따로 캐시되어 잠시 다를 수 있다(docs/api-behaviors.md)."""
+    res = api.get(f"/products/{product_id}")
+    assert res.status == 200, res.text()
+    return ProductDetail.model_validate(res.json()).in_stock

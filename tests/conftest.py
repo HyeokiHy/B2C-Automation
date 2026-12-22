@@ -3,6 +3,7 @@
 import platform
 import warnings
 from collections.abc import Callable, Iterator
+from itertools import islice
 from pathlib import Path
 
 import allure
@@ -11,6 +12,8 @@ from playwright.sync_api import Playwright
 
 from toolshop.api import ApiClient
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
+from toolshop.products import ProductPage, get_page, is_in_stock
+from toolshop.schemas import ProductListItem
 from toolshop.users import Account, AdminClient, AdminError, register
 
 
@@ -85,3 +88,13 @@ def create_user(api: ApiClient, delete_later: Callable[[str], None]) -> Callable
 def user(create_user: Callable[[], Account]) -> Account:
     """이 테스트만 쓰는 새 계정."""
     return create_user()
+
+
+@pytest.fixture
+def products(api: ApiClient) -> list[ProductListItem]:
+    """바로 살 수 있는 상품 3개 (품절과 대여 상품 제외)."""
+    listed = (p for p in get_page(api, "/products", ProductPage).data if p.in_stock and not p.is_rental)
+    # 목록에는 이미 품절된 상품이 남아 있을 수 있어 상세의 재고도 확인한다.
+    available = list(islice((p for p in listed if is_in_stock(api, p.id)), 3))
+    assert len(available) == 3, "테스트에 쓸 상품이 부족함"
+    return available

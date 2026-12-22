@@ -3,17 +3,17 @@
 기댓값은 화면이 아니라 API로 받은 전체 상품에서 계산한다.
 """
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 
 import allure
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.helpers import precondition
 from toolshop.api import ApiClient
 from toolshop.pages.home_page import HomePage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
-from toolshop.products import ProductPage, get_all
+from toolshop.products import ProductPage, get_all, get_page
 from toolshop.schemas import ProductListItem
 
 pytestmark = [pytest.mark.e2e, allure.feature("상품 목록 화면")]
@@ -43,15 +43,6 @@ def prices(products: list[ProductListItem]) -> list[str]:
     return [f"${p.price:.2f}" for p in products]
 
 
-@contextmanager
-def precondition() -> Iterator[None]:
-    """알려진 결함 테스트의 준비 단계. 여기서 실패하면 결함으로 보지 않고 실제 실패로 처리한다."""
-    try:
-        yield
-    except AssertionError as e:
-        pytest.fail(f"준비 단계 실패: {e}")
-
-
 def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage, catalog: list[ProductListItem]) -> None:
     first_page = catalog[:PER_PAGE]
 
@@ -60,8 +51,9 @@ def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage
     expect(home.active_page).to_have_text("1")
 
 
-def test_품절_상품에만_품절_표시가_있음(home: HomePage, catalog: list[ProductListItem]) -> None:
-    first_page = catalog[:PER_PAGE]
+def test_품절_상품에만_품절_표시가_있음(api: ApiClient, home: HomePage) -> None:
+    # 목록은 조회 조건마다 따로 캐시되어 재고가 잠시 다를 수 있다. 화면과 같은 조건으로 조회해 비교한다.
+    first_page = get_page(api, "/products", ProductPage, page=1, between="price,1,100", is_rental="false").data
     expect(home.names).to_have_text(names(first_page))
 
     expect(home.names_of_out_of_stock()).to_have_text(names([p for p in first_page if not p.in_stock]))
