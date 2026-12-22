@@ -11,6 +11,8 @@ from playwright.sync_api import Playwright
 
 from toolshop.api import ApiClient
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
+from toolshop.products import ProductPage, get_page
+from toolshop.schemas import ProductListItem
 from toolshop.users import Account, AdminClient, AdminError, register
 
 
@@ -85,3 +87,11 @@ def create_user(api: ApiClient, delete_later: Callable[[str], None]) -> Callable
 def user(create_user: Callable[[], Account]) -> Account:
     """이 테스트만 쓰는 새 계정."""
     return create_user()
+
+
+@pytest.fixture
+def products(api: ApiClient) -> list[ProductListItem]:
+    """첫 페이지에서 바로 살 수 있는 상품들 (품절과 대여 상품 제외)."""
+    available = [p for p in get_page(api, "/products", ProductPage).data if p.in_stock and not p.is_rental]
+    assert len(available) >= 2, "테스트에 쓸 상품이 부족함"
+    return available

@@ -3,13 +3,13 @@
 기댓값은 화면이 아니라 API로 받은 전체 상품에서 계산한다.
 """
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 
 import allure
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.helpers import precondition
 from toolshop.api import ApiClient
 from toolshop.pages.home_page import HomePage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
@@ -41,15 +41,6 @@ def names(products: list[ProductListItem]) -> list[str]:
 
 def prices(products: list[ProductListItem]) -> list[str]:
     return [f"${p.price:.2f}" for p in products]
-
-
-@contextmanager
-def precondition() -> Iterator[None]:
-    """알려진 결함 테스트의 준비 단계. 여기서 실패하면 결함으로 보지 않고 실제 실패로 처리한다."""
-    try:
-        yield
-    except AssertionError as e:
-        pytest.fail(f"준비 단계 실패: {e}")
 
 
 def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage, catalog: list[ProductListItem]) -> None:
