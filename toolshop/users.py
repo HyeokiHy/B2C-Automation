@@ -7,8 +7,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from playwright.sync_api import APIRequestContext
-
+from toolshop.api import ApiClient
 from toolshop.config import API_URL
 from toolshop.schemas import LoginResponse, RegisteredUser
 
@@ -39,7 +38,7 @@ def registration_data(**overrides: str) -> dict[str, str]:
     } | overrides
 
 
-def register(api: APIRequestContext) -> Account:
+def register(api: ApiClient) -> Account:
     data = registration_data()
     res = api.post("/users/register", data=data)
     if res.status != 201:
@@ -48,7 +47,7 @@ def register(api: APIRequestContext) -> Account:
     return Account(id=user.id, email=data["email"], password=data["password"])
 
 
-def get_token(api: APIRequestContext, account: Account) -> str:
+def get_token(api: ApiClient, account: Account) -> str:
     res = api.post("/users/login", data={"email": account.email, "password": account.password})
     if res.status != 200:
         raise RuntimeError(f"테스트 계정 로그인 실패: {res.status} {res.text()}")

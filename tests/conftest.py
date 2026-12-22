@@ -1,18 +1,38 @@
 """모든 테스트가 함께 쓰는 fixture."""
 
+import platform
 import warnings
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
+import allure
 import pytest
-from playwright.sync_api import APIRequestContext, Playwright
+from playwright.sync_api import Playwright
 
-from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL
+from toolshop.api import ApiClient
+from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
 from toolshop.users import Account, AdminClient, AdminError, register
 
 
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """Allure 리포트의 Environment에 실행 환경을 남긴다."""
+    results_dir = session.config.getoption("--alluredir", default=None)
+    if results_dir and Path(results_dir).is_dir():
+        lines = [f"BASE_URL={BASE_URL}", f"API_URL={API_URL}", f"Python={platform.python_version()}"]
+        Path(results_dir, "environment.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def pytest_runtest_call(item: pytest.Item) -> None:
+    """함수 이름을 읽기 쉬운 제목으로 바꾼다. 예: test_새_장바구니는_비어_있음 → 새 장바구니는 비어 있음
+
+    fixture에서 붙이면 준비 단계가 끝날 때 allure-pytest가 원래 이름으로 덮어쓰므로, 테스트 실행 직전에 붙인다.
+    """
+    allure.dynamic.title(item.name.removeprefix("test_").replace("_", " "))
+
+
 @pytest.fixture(scope="session")
-def api(playwright: Playwright) -> Iterator[APIRequestContext]:
-    """API 서버로 요청을 보내는 context. 테스트 세션 전체에서 하나를 공유한다.
+def api(playwright: Playwright) -> Iterator[ApiClient]:
+    """API 서버로 요청을 보내는 client. 테스트 세션 전체에서 하나를 공유한다.
 
     로그인 토큰 같은 상태를 담지 않으므로 공유해도 테스트끼리 영향을 주지 않는다.
     """
@@ -20,7 +40,7 @@ def api(playwright: Playwright) -> Iterator[APIRequestContext]:
         base_url=API_URL,
         extra_http_headers={"Accept": "application/json"},
     )
-    yield context
+    yield ApiClient(context)
     context.dispose()
 
 
@@ -50,7 +70,7 @@ def delete_later(admin: AdminClient | None) -> Iterator[Callable[[str], None]]:
 
 
 @pytest.fixture
-def create_user(api: APIRequestContext, delete_later: Callable[[str], None]) -> Callable[[], Account]:
+def create_user(api: ApiClient, delete_later: Callable[[str], None]) -> Callable[[], Account]:
     """새 계정을 만드는 함수. 만든 계정은 테스트가 끝나면 지운다."""
 
     def create() -> Account:

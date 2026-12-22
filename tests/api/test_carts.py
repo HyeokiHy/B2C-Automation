@@ -2,18 +2,20 @@
 
 from collections.abc import Callable
 
+import allure
 import pytest
-from playwright.sync_api import APIRequestContext, APIResponse
+from playwright.sync_api import APIResponse
 
+from toolshop.api import ApiClient
 from toolshop.carts import add_item, get_cart, quantities, set_quantity
 from toolshop.schemas import ErrorResponse, Page, ProductListItem, ResultResponse, ValidationErrorResponse
 
-pytestmark = pytest.mark.api
+pytestmark = [pytest.mark.api, allure.feature("장바구니")]
 
 MAX_QUANTITY = 99
 
 
-def test_새_장바구니는_비어_있음(api: APIRequestContext, cart_id: str) -> None:
+def test_새_장바구니는_비어_있음(api: ApiClient, cart_id: str) -> None:
     cart = get_cart(api, cart_id)
 
     assert cart.id == cart_id
@@ -21,7 +23,7 @@ def test_새_장바구니는_비어_있음(api: APIRequestContext, cart_id: str)
 
 
 def test_상품을_담으면_상품_정보와_수량이_장바구니에_표시됨(
-    api: APIRequestContext, cart_id: str, products: list[ProductListItem]
+    api: ApiClient, cart_id: str, products: list[ProductListItem]
 ) -> None:
     product = products[0]
 
@@ -36,7 +38,7 @@ def test_상품을_담으면_상품_정보와_수량이_장바구니에_표시�
 
 
 def test_같은_상품을_다시_담으면_수량이_더해지고_다른_상품은_따로_담김(
-    api: APIRequestContext, cart_id: str, products: list[ProductListItem]
+    api: ApiClient, cart_id: str, products: list[ProductListItem]
 ) -> None:
     first, second = products[:2]
     for product, quantity in [(first, 2), (first, 3), (second, 1)]:
@@ -47,7 +49,7 @@ def test_같은_상품을_다시_담으면_수량이_더해지고_다른_상품�
 
 @pytest.mark.parametrize("quantity", [1, MAX_QUANTITY])
 def test_수량을_변경하면_더해지지_않고_그_값으로_바뀜(
-    api: APIRequestContext, cart_id: str, products: list[ProductListItem], quantity: int
+    api: ApiClient, cart_id: str, products: list[ProductListItem], quantity: int
 ) -> None:
     product = products[0]
     add_item(api, cart_id, product.id, 5)
@@ -70,7 +72,7 @@ INVALID_QUANTITIES = [
 @pytest.mark.parametrize("request_quantity", [add_item, set_quantity], ids=["add", "change"])
 @pytest.mark.parametrize(("quantity", "message"), INVALID_QUANTITIES)
 def test_잘못된_수량은_거부되고_장바구니는_그대로임(
-    api: APIRequestContext,
+    api: ApiClient,
     cart_id: str,
     products: list[ProductListItem],
     request_quantity: Callable[..., APIResponse],
@@ -88,9 +90,7 @@ def test_잘못된_수량은_거부되고_장바구니는_그대로임(
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-002: 나눠 담으면 최대 수량 99를 넘길 수 있음")
-def test_나눠_담아도_최대_수량을_넘을_수_없음(
-    api: APIRequestContext, cart_id: str, products: list[ProductListItem]
-) -> None:
+def test_나눠_담아도_최대_수량을_넘을_수_없음(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
     product = products[0]
     for _ in range(2):
         res = add_item(api, cart_id, product.id, 60)
@@ -101,7 +101,7 @@ def test_나눠_담아도_최대_수량을_넘을_수_없음(
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-003: 품절 상품이 장바구니에 담김")
-def test_품절_상품은_담을_수_없음(api: APIRequestContext, cart_id: str) -> None:
+def test_품절_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> None:
     out_of_stock = None
     page_number, last_page = 1, 1
     while out_of_stock is None and page_number <= last_page:
@@ -119,7 +119,7 @@ def test_품절_상품은_담을_수_없음(api: APIRequestContext, cart_id: str
     assert 400 <= res.status < 500
 
 
-def test_없는_상품은_담을_수_없음(api: APIRequestContext, cart_id: str) -> None:
+def test_없는_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> None:
     res = add_item(api, cart_id, "does-not-exist", 1)
 
     assert res.status == 422
@@ -127,7 +127,7 @@ def test_없는_상품은_담을_수_없음(api: APIRequestContext, cart_id: str
     assert errors == {"product_id": ["The selected product id is invalid."]}
 
 
-def test_상품을_빼면_그_상품만_없어짐(api: APIRequestContext, cart_id: str, products: list[ProductListItem]) -> None:
+def test_상품을_빼면_그_상품만_없어짐(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
     removed, kept = products[:2]
     add_item(api, cart_id, removed.id, 1)
     add_item(api, cart_id, kept.id, 2)
@@ -137,7 +137,7 @@ def test_상품을_빼면_그_상품만_없어짐(api: APIRequestContext, cart_i
     assert quantities(api, cart_id) == {kept.id: 2}
 
 
-def test_장바구니를_삭제하면_조회할_수_없음(api: APIRequestContext, cart_id: str) -> None:
+def test_장바구니를_삭제하면_조회할_수_없음(api: ApiClient, cart_id: str) -> None:
     assert api.delete(f"/carts/{cart_id}").status == 204
 
     res = api.get(f"/carts/{cart_id}")
