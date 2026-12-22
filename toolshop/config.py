@@ -19,3 +19,7 @@ def _env(name: str, default: str) -> str:
 
 BASE_URL = _env("BASE_URL", "https://practicesoftwaretesting.com")
 API_URL = _env("API_URL", "https://api.practicesoftwaretesting.com")
+
+# 테스트 계정을 지울 때만 쓰는 관리자 계정. 비어 있으면 삭제를 건너뛴다.
+ADMIN_EMAIL = _env("ADMIN_EMAIL", "")
+ADMIN_PASSWORD = _env("ADMIN_PASSWORD", "")
