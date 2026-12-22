@@ -4,7 +4,7 @@ B2C 쇼핑몰 데모 사이트 [Toolshop](https://practicesoftwaretesting.com)�
 E2E·API 테스트 자동화 프로젝트입니다.
 
 - 기술 스택: Python 3.12, pytest, Playwright, pydantic, Allure
-- 상태: 구축 중 (현재 API 테스트와 상품 목록·로그인·장바구니 화면까지)
+- 상태: 구축 중 (현재 API 테스트와 상품 목록·로그인·장바구니·내 계정 화면까지)
 
 ## 실행 방법
 
@@ -44,7 +44,7 @@ mypy                  # 타입 검사
 ## 폴더 구조
 
 ```
-toolshop/        테스트가 함께 쓰는 공통 코드 (설정, API client, 응답 스키마, 테스트 계정, 장바구니)
+toolshop/        테스트가 함께 쓰는 공통 코드 (설정, API client, 응답 스키마, 테스트 계정, 장바구니, 주문)
   pages/         화면별 Page Object
 tests/           테스트
   conftest.py    공통 fixture
