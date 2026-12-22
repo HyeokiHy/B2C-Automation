@@ -112,3 +112,54 @@ class ProductDetail(ProductBase):
 
     category: ProductDetailCategory
     specs: list[ProductSpec]
+
+
+class Address(ResponseModel):
+    """가입할 때 입력하지 않은 항목은 null."""
+
+    street: str | None
+    house_number: str | None
+    city: str | None
+    state: str | None
+    country: str | None
+    postal_code: str | None
+
+
+class RegisteredUser(ResponseModel):
+    """POST /users/register. 필수 항목만 보냈을 때의 응답 (phone, dob는 보낸 경우에만 온다)."""
+
+    id: str
+    first_name: str
+    last_name: str
+    email: str
+    created_at: str
+    address: Address
+
+
+class UserProfile(ResponseModel):
+    """GET /users/me"""
+
+    id: str
+    provider: None  # 이메일로 가입한 계정은 null
+    first_name: str
+    last_name: str
+    phone: str | None
+    dob: str | None
+    email: str
+    totp_enabled: bool
+    created_at: str
+    address: Address
+
+
+class LoginResponse(ResponseModel):
+    """POST /users/login, GET /users/refresh"""
+
+    access_token: str
+    token_type: str
+    expires_in: int
+
+
+class AuthErrorResponse(ResponseModel):
+    """로그인 실패 응답. 다른 API의 오류(message)와 key가 다르다."""
+
+    error: str

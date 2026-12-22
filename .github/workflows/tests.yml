@@ -41,6 +41,10 @@ jobs:
     needs: static-checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # 테스트 계정 삭제용 관리자 계정. 등록하지 않았거나 fork에서 온 PR이면 비어 있고, 삭제만 건너뛴다.
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
