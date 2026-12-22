@@ -7,3 +7,4 @@
 |---|---|
 | [0001](0001-dependency-management.md) | 의존성은 pip + requirements 파일로 관리 |
 | [0002](0002-response-schema.md) | 응답 스키마는 pydantic으로 엄격하게 검증 |
+| [0003](0003-test-accounts.md) | 테스트마다 새 계정을 만들고 관리자 계정으로 삭제 |
