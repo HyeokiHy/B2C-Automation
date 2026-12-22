@@ -48,6 +48,17 @@ def register(api: APIRequestContext) -> Account:
     return Account(id=user.id, email=data["email"], password=data["password"])
 
 
+def get_token(api: APIRequestContext, account: Account) -> str:
+    res = api.post("/users/login", data={"email": account.email, "password": account.password})
+    if res.status != 200:
+        raise RuntimeError(f"테스트 계정 로그인 실패: {res.status} {res.text()}")
+    return LoginResponse.model_validate(res.json()).access_token
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
 class AdminError(Exception):
     """관리자 요청 실패. 메시지에 관리자 계정 정보를 넣지 않는다."""
 

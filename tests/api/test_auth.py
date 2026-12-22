@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import APIRequestContext, APIResponse
 
 from toolshop.schemas import AuthErrorResponse, ErrorResponse, LoginResponse, UserProfile
-from toolshop.users import Account, generate_password, unique_email
+from toolshop.users import Account, bearer, generate_password, get_token, unique_email
 
 pytestmark = pytest.mark.api
 
@@ -15,14 +15,8 @@ def login(api: APIRequestContext, email: str, password: str) -> APIResponse:
     return api.post("/users/login", data={"email": email, "password": password})
 
 
-def get_token(api: APIRequestContext, user: Account) -> str:
-    res = login(api, user.email, user.password)
-    assert res.status == 200, res.text()
-    return LoginResponse.model_validate(res.json()).access_token
-
-
 def get_with_token(api: APIRequestContext, path: str, token: str) -> APIResponse:
-    return api.get(path, headers={"Authorization": f"Bearer {token}"})
+    return api.get(path, headers=bearer(token))
 
 
 def assert_unauthorized(res: APIResponse) -> None:
@@ -114,7 +108,7 @@ def test_로그아웃하면_토큰을_더_쓸_수_없음(api: APIRequestContext,
 def test_일반_사용자는_자기_계정을_삭제할_수_없음(api: APIRequestContext, user: Account) -> None:
     token = get_token(api, user)
 
-    res = api.delete(f"/users/{user.id}", headers={"Authorization": f"Bearer {token}"})
+    res = api.delete(f"/users/{user.id}", headers=bearer(token))
 
     assert res.status == 403
     assert ErrorResponse.model_validate(res.json()).message == "Forbidden"
