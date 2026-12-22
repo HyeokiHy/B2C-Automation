@@ -2,7 +2,7 @@
 
 import platform
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from itertools import islice
 from pathlib import Path
 
@@ -11,7 +11,10 @@ import pytest
 from playwright.sync_api import Playwright
 
 from toolshop.api import ApiClient
+from toolshop.carts import create_cart
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
+from toolshop.invoices import find_billing_address
+from toolshop.masking import mask_exception
 from toolshop.products import ProductPage, get_page, is_in_stock
 from toolshop.schemas import ProductListItem
 from toolshop.users import Account, AdminClient, AdminError, register
@@ -31,6 +34,16 @@ def pytest_runtest_call(item: pytest.Item) -> None:
     fixture에서 붙이면 준비 단계가 끝날 때 allure-pytest가 원래 이름으로 덮어쓰므로, 테스트 실행 직전에 붙인다.
     """
     allure.dynamic.title(item.name.removeprefix("test_").replace("_", " "))
+
+
+@pytest.hookimpl(tryfirst=True, wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """리포트와 콘솔에 쓰기 전에 오류 메시지의 비밀 값을 가린다."""
+    if call.excinfo is not None:
+        mask_exception(call.excinfo.value)
+    return (yield)
 
 
 @pytest.fixture(scope="session")
@@ -98,3 +111,22 @@ def products(api: ApiClient) -> list[ProductListItem]:
     available = list(islice((p for p in listed if is_in_stock(api, p.id)), 3))
     assert len(available) == 3, "테스트에 쓸 상품이 부족함"
     return available
+
+
+@pytest.fixture
+def cart_id(api: ApiClient) -> Iterator[str]:
+    """이 테스트만 쓰는 빈 장바구니."""
+    cart_id = create_cart(api)
+    yield cart_id
+    api.delete(f"/carts/{cart_id}")
+
+
+@pytest.fixture(scope="session")
+def customer(api: ApiClient) -> Account:
+    """주문하는 계정. 삭제할 수 없어 데모 데이터가 초기화될 때까지 남는다."""
+    return register(api)
+
+
+@pytest.fixture(scope="session")
+def billing(api: ApiClient) -> dict[str, str]:
+    return find_billing_address(api)

@@ -9,48 +9,21 @@ from decimal import Decimal
 
 import allure
 import pytest
-from playwright.sync_api import APIResponse
 
 from toolshop.api import ApiClient
 from toolshop.carts import add_item
+from toolshop.invoices import place_order
 from toolshop.schemas import (
     CreatedInvoice,
     ErrorResponse,
     InvoiceDetail,
     InvoiceListItem,
     Page,
-    PostalAddress,
     ProductListItem,
 )
-from toolshop.users import Account, bearer, get_token, register
+from toolshop.users import Account, bearer, get_token
 
 pytestmark = [pytest.mark.api, allure.feature("주문")]
-
-
-@pytest.fixture(scope="module")
-def customer(api: ApiClient) -> Account:
-    """주문하는 계정. 삭제할 수 없어 데모 데이터가 초기화될 때까지 남는다."""
-    return register(api)
-
-
-@pytest.fixture(scope="module")
-def billing(api: ApiClient) -> dict[str, str]:
-    """주문에 쓸 주소. 실제 주소라도 우편번호 조회 결과와 다르면 거부되어, 조회한 값을 쓴다."""
-    res = api.get("/postcode-lookup", params={"country": "NL", "postcode": "1234AB", "house_number": "1"})
-    assert res.status == 200, res.text()
-    address = PostalAddress.model_validate(res.json())
-    return {
-        "billing_street": address.street,
-        "billing_city": address.city,
-        "billing_state": address.state,
-        "billing_country": address.country,
-        "billing_postal_code": address.postcode,
-    }
-
-
-def place_order(api: ApiClient, token: str, cart_id: str, billing: dict[str, str], **overrides: object) -> APIResponse:
-    data = billing | {"payment_method": "cash-on-delivery", "payment_details": {}, "cart_id": cart_id} | overrides
-    return api.post("/invoices", headers=bearer(token), data=data)
 
 
 def to_cents(amount: float) -> Decimal:

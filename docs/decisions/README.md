@@ -11,3 +11,4 @@
 | [0004](0004-allure-report.md) | 테스트 리포트는 Allure로 만들고 비밀 값은 가림 |
 | [0005](0005-e2e-structure.md) | E2E 테스트의 구조와 대기 방식 |
 | [0006](0006-e2e-outside-ci.md) | E2E 테스트는 GitHub Actions 밖에서 실행 |
+| [0007](0007-login-state.md) | 로그인된 상태는 테스트마다 새 토큰으로 만듦 |

@@ -14,7 +14,8 @@ class ProductPage:
         self.out_of_stock = page.get_by_test_id("out-of-stock")
         self.quantity = page.get_by_test_id("quantity")
         self.add_button = page.get_by_test_id("add-to-cart")
-        # 장바구니에 담으면 잠깐 나타나는 알림
+        self._favorite_button = page.get_by_test_id("add-to-favorites")
+        # 장바구니나 즐겨찾기에 담으면 잠깐 나타나는 알림
         self.notification = page.get_by_role("alert")
 
     def open(self, product_id: str) -> None:
@@ -29,3 +30,7 @@ class ProductPage:
     def add_to_cart(self) -> None:
         with allure.step("장바구니에 담기"):
             self.add_button.click()
+
+    def add_to_favorites(self) -> None:
+        with allure.step("즐겨찾기에 추가"):
+            self._favorite_button.click()

@@ -11,17 +11,7 @@ import allure
 from playwright.sync_api import APIRequestContext, APIResponse
 from playwright.sync_api import Error as PlaywrightError
 
-SECRET_KEYS = {"password", "access_token", "authorization"}
-MASK = "***"
-
-
-def mask(value: object) -> object:
-    """dict와 list를 끝까지 따라가며 비밀 값을 가린 사본을 만든다."""
-    if isinstance(value, Mapping):
-        return {k: MASK if str(k).lower() in SECRET_KEYS else mask(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [mask(v) for v in value]
-    return value
+from toolshop.masking import mask
 
 
 def _attach_json(name: str, value: object) -> None:
