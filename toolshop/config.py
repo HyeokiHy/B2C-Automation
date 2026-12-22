@@ -23,3 +23,6 @@ API_URL = _env("API_URL", "https://api.practicesoftwaretesting.com")
 # 테스트 계정을 지울 때만 쓰는 관리자 계정. 비어 있으면 삭제를 건너뛴다.
 ADMIN_EMAIL = _env("ADMIN_EMAIL", "")
 ADMIN_PASSWORD = _env("ADMIN_PASSWORD", "")
+
+# 미리 설치된 Chromium을 쓸 때만 지정한다. 비어 있으면 `playwright install`로 설치한 브라우저를 쓴다.
+CHROMIUM_PATH = _env("CHROMIUM_PATH", "")

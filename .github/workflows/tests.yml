@@ -36,6 +36,9 @@ jobs:
         run: ruff format --check .
       - name: Typecheck
         run: mypy
+      # CI에서는 E2E를 실행하지 않으므로, 테스트를 불러올 수 있는지만 확인한다.
+      - name: Collect E2E tests (실행하지 않음)
+        run: pytest -m e2e --collect-only -q
 
   test:
     needs: static-checks
@@ -49,14 +52,14 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements.txt
-      # 지금은 API 테스트만 있어 브라우저를 설치하지 않는다.
       # 관리자 계정은 테스트 계정 삭제에만 쓴다. 다른 단계(패키지 설치, 리포트 생성)에는 넘기지 않는다.
       # 등록하지 않았거나 fork에서 온 PR이면 비어 있고, 삭제만 건너뛴다.
-      - name: Run tests
+      # E2E는 제외한다. 대상 사이트가 GitHub Actions의 접속을 막는다(docs/decisions/0006-e2e-outside-ci.md).
+      - name: Run API and unit tests
         env:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-        run: pytest --alluredir=allure-results
+        run: pytest -m "not e2e" --alluredir=allure-results
 
       # 테스트가 실패해도 리포트를 만든다. 서버 없이 열 수 있도록 HTML 파일 하나로 만든다.
       - uses: actions/setup-node@v4
