@@ -1,0 +1,190 @@
+"""장바구니 화면: 담기, 수량 변경, 금액 계산, 삭제
+
+기대 금액은 화면이 아니라 API로 받은 상품 가격에서 계산한다.
+"""
+
+from collections.abc import Callable
+from decimal import Decimal
+
+import allure
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.helpers import precondition
+from toolshop.api import ApiClient
+from toolshop.pages.cart_page import CartPage
+from toolshop.pages.header import Header
+from toolshop.pages.login_page import LoginPage
+from toolshop.pages.product_page import ProductPage as ProductDetailPage
+from toolshop.products import ProductPage, get_all
+from toolshop.schemas import ProductListItem
+from toolshop.users import Account
+
+pytestmark = [pytest.mark.e2e, allure.feature("장바구니 화면")]
+
+MAX_QUANTITY = 99
+
+
+def amount(*lines: tuple[ProductListItem, int]) -> str:
+    """상품과 수량으로 계산한 금액. 화면과 같은 형식이다. 예: $1,188.99"""
+    total = sum(Decimal(str(product.price)) * quantity for product, quantity in lines)
+    return f"${total:,.2f}"
+
+
+@pytest.fixture
+def cart_with(page: Page) -> Callable[..., CartPage]:
+    """상품을 화면에서 담고 장바구니를 여는 함수."""
+
+    def open_cart(*lines: tuple[ProductListItem, int]) -> CartPage:
+        detail, header = ProductDetailPage(page), Header(page)
+        in_cart = 0
+        for product, quantity in lines:
+            detail.open(product.id)
+            detail.set_quantity(str(quantity))
+            detail.add_to_cart()
+            in_cart += quantity
+            expect(header.cart_quantity).to_have_text(str(in_cart))
+        header.open_cart()
+        cart = CartPage(page)
+        expect(cart.total).to_have_text(amount(*lines))
+        return cart
+
+    return open_cart
+
+
+def test_상품을_담으면_알림이_나오고_장바구니에_수량과_금액이_표시됨(
+    page: Page, products: list[ProductListItem]
+) -> None:
+    product = products[0]
+    detail, header, cart = ProductDetailPage(page), Header(page), CartPage(page)
+
+    detail.open(product.id)
+    detail.set_quantity("2")
+    detail.add_to_cart()
+
+    expect(detail.notification).to_have_text("Product added to shopping cart.")
+    expect(header.cart_quantity).to_have_text("2")
+
+    header.open_cart()
+    expect(cart.names).to_have_text([product.name])
+    expect(cart.quantity(product.name)).to_have_value("2")
+    expect(cart.line_prices).to_have_text([amount((product, 2))])
+    expect(cart.total).to_have_text(amount((product, 2)))
+
+
+@pytest.mark.parametrize(
+    ("value", "corrected"),
+    [
+        pytest.param("0", "1", id="zero"),
+        pytest.param("100", "99", id="over-max"),
+        pytest.param("2.5", "2", id="decimal"),
+    ],
+)
+def test_상세_화면은_잘못된_수량을_담을_수_있는_수량으로_고침(
+    page: Page, products: list[ProductListItem], value: str, corrected: str
+) -> None:
+    detail = ProductDetailPage(page)
+    detail.open(products[0].id)
+
+    detail.set_quantity(value)
+    expect(detail.quantity).to_have_value(corrected)
+
+    detail.add_to_cart()
+    expect(Header(page).cart_quantity).to_have_text(corrected)
+
+
+def test_품절_상품은_담기_버튼이_비활성화됨(page: Page, api: ApiClient) -> None:
+    product = next((p for p in get_all(api, "/products", ProductPage) if not p.in_stock), None)
+    assert product, "품절 상품이 없음"
+    detail = ProductDetailPage(page)
+
+    detail.open(product.id)
+
+    expect(detail.out_of_stock).to_have_text("Out of stock")
+    expect(detail.add_button).to_be_disabled()
+
+
+def test_한_상품의_수량을_바꾸면_그_상품의_금액과_합계만_바뀌고_새로고침해도_유지됨(
+    page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
+) -> None:
+    changed, other = products[:2]
+    cart = cart_with((changed, 2), (other, 1))
+
+    cart.set_quantity(changed.name, "4")
+
+    for step in ("변경 직후", "새로고침 후"):
+        with allure.step(step):
+            if step == "새로고침 후":
+                page.reload()
+            expect(cart.names).to_have_text([changed.name, other.name])
+            expect(cart.quantity(changed.name)).to_have_value("4")
+            expect(cart.quantity(other.name)).to_have_value("1")
+            expect(cart.line_prices).to_have_text([amount((changed, 4)), amount((other, 1))])
+            expect(cart.total).to_have_text(amount((changed, 4), (other, 1)))
+            expect(Header(page).cart_quantity).to_have_text("5")
+
+
+@pytest.mark.parametrize(
+    ("value", "corrected"),
+    [pytest.param("0", 1, id="zero"), pytest.param("100", MAX_QUANTITY, id="over-max")],
+)
+def test_장바구니에서_범위를_벗어난_수량은_1과_99_사이로_고쳐짐(
+    page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem], value: str, corrected: int
+) -> None:
+    product = products[0]
+    cart = cart_with((product, 2))
+
+    cart.set_quantity(product.name, value)
+
+    expect(cart.quantity(product.name)).to_have_value(str(corrected))
+    expect(cart.total).to_have_text(amount((product, corrected)))
+    expect(Header(page).cart_quantity).to_have_text(str(corrected))
+
+
+def test_상품을_삭제하면_남은_상품만_계산되고_모두_삭제하면_빈_장바구니가_됨(
+    page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
+) -> None:
+    removed, kept = products[:2]
+    cart = cart_with((removed, 2), (kept, 1))
+
+    cart.remove(removed.name)
+    expect(cart.names).to_have_text([kept.name])
+    expect(cart.total).to_have_text(amount((kept, 1)))
+    expect(Header(page).cart_quantity).to_have_text("1")
+
+    cart.remove(kept.name)
+    expect(cart.empty_message).to_be_visible()
+    expect(cart.names).to_have_count(0)
+    expect(Header(page).cart_quantity).to_have_count(0)
+
+
+def test_로그인해도_담아_둔_상품이_유지됨(
+    page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem], user: Account
+) -> None:
+    product = products[0]
+    cart = cart_with((product, 3))
+
+    login_page = LoginPage(page)
+    login_page.open()
+    login_page.login(user.email, user.password)
+    expect(page).to_have_url("/account")
+
+    Header(page).open_cart()
+    expect(cart.names).to_have_text([product.name])
+    expect(cart.quantity(product.name)).to_have_value("3")
+    expect(cart.total).to_have_text(amount((product, 3)))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-010: 거부된 수량으로 상품 금액이 바뀜")
+def test_거부된_수량은_상품_금액에_반영되지_않음(
+    page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
+) -> None:
+    product = products[0]
+    with precondition():
+        cart = cart_with((product, 2))
+        cart.set_quantity(product.name, "2.5")
+        expect(page.get_by_role("alert").filter(has_text="The quantity field must be an integer.")).to_be_visible()
+        # 저장된 수량은 그대로 2개다.
+        expect(cart.total).to_have_text(amount((product, 2)))
+
+    expect(cart.line_prices).to_have_text([amount((product, 2))])
