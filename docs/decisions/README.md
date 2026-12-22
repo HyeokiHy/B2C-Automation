@@ -10,3 +10,4 @@
 | [0003](0003-test-accounts.md) | 테스트마다 새 계정을 만들고 관리자 계정으로 삭제 |
 | [0004](0004-allure-report.md) | 테스트 리포트는 Allure로 만들고 비밀 값은 가림 |
 | [0005](0005-e2e-structure.md) | E2E 테스트의 구조와 대기 방식 |
+| [0006](0006-e2e-outside-ci.md) | E2E 테스트는 GitHub Actions 밖에서 실행 |

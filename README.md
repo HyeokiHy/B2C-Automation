@@ -19,6 +19,7 @@ pytest
 ```
 
 일부만 실행할 때는 `pytest -m api`, `pytest -m e2e`를 씁니다. 브라우저를 보면서 실행하려면 `--headed`를 붙입니다.
+실패한 테스트의 trace는 `test-results/`에 남고, `playwright show-trace <파일>`로 엽니다.
 
 테스트가 만든 계정은 관리자 계정으로 지웁니다. `ADMIN_EMAIL`과 `ADMIN_PASSWORD`를 비워 두어도 테스트는 실행되고,
 계정만 데모 데이터가 초기화될 때까지 남습니다. 주문한 계정은 관리자도 지울 수 없어 실행마다 1개가 남습니다.
@@ -55,10 +56,13 @@ docs/            확인한 API·화면 동작, 알려진 결함, 설계 결정 �
 
 ## CI
 
-GitHub Actions에서 main push와 PR마다 정적 검사 → 테스트 순서로 실행합니다.
+GitHub Actions에서 main push와 PR마다 정적 검사 → API·단위 테스트 순서로 실행합니다.
 정적 검사가 실패하면 외부 데모 사이트로 테스트 요청을 보내지 않습니다.
 Allure 리포트는 실행 화면의 Artifacts에서 `allure-report`로 내려받을 수 있습니다 (14일 보관).
-실패한 E2E 테스트의 trace는 `e2e-traces`에 있습니다. `playwright show-trace <파일>`로 엽니다.
+
+**E2E 테스트는 CI에서 실행하지 않습니다.** 대상 사이트가 GitHub Actions의 접속을 봇 확인으로 막기 때문입니다.
+PR을 올리기 전에 `pytest -m e2e`를 실행하고 결과를 PR 설명에 적습니다.
+이유와 검토한 대안은 [설계 결정 0006](docs/decisions/0006-e2e-outside-ci.md)에 있습니다.
 
 ## 설계 결정
 
