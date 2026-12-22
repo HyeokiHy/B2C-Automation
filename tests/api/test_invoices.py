@@ -53,6 +53,10 @@ def place_order(api: ApiClient, token: str, cart_id: str, billing: dict[str, str
     return api.post("/invoices", headers=bearer(token), data=data)
 
 
+def to_cents(amount: float) -> Decimal:
+    return Decimal(str(amount)).quantize(Decimal("0.01"))
+
+
 @dataclass(frozen=True)
 class Order:
     invoice: CreatedInvoice
@@ -84,7 +88,8 @@ def test_주문하면_금액과_주소가_맞는_송장이_만들어져_목록�
     created = order.invoice
     assert created.user_id == customer.id
     assert created.model_dump(include=set(billing)) == billing
-    assert Decimal(str(created.subtotal)) == Decimal(str(created.total)) == order.total
+    # 주문 직후의 응답은 센트 단위로 반올림되지 않은 값일 수 있다(BUG-009). 조회한 송장은 아래에서 정확히 비교한다.
+    assert to_cents(created.subtotal) == to_cents(created.total) == order.total
 
     headers = bearer(get_token(api, customer))
     detail_res = api.get(f"/invoices/{created.id}", headers=headers)
@@ -182,3 +187,27 @@ def test_빈_장바구니로는_주문할_수_없음(
     if res.status >= 500:
         pytest.fail(f"예상하지 못한 응답: {res.status} {res.text()}")
     assert 400 <= res.status < 500
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-009: 주문 응답의 금액이 반올림되지 않음")
+def test_주문_응답의_금액이_조회한_송장의_금액과_같음(
+    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
+) -> None:
+    # 실수 계산의 오차는 특정 수량에서만 드러난다. 오차가 생기는 수량을 찾아 쓴다.
+    candidates = (
+        (p, q) for p in products for q in range(2, 100) if Decimal(str(p.price * q)) != Decimal(str(p.price)) * q
+    )
+    product, quantity = next(candidates)
+    token = get_token(api, customer)
+    if add_item(api, cart_id, product.id, quantity).status != 200:
+        pytest.fail("준비 단계 실패: 장바구니에 담지 못함")
+
+    res = place_order(api, token, cart_id, billing)
+    if res.status != 201:
+        pytest.fail(f"준비 단계 실패: 주문하지 못함 {res.status} {res.text()}")
+    created = CreatedInvoice.model_validate(res.json())
+    detail_res = api.get(f"/invoices/{created.id}", headers=bearer(token))
+    if detail_res.status != 200:
+        pytest.fail(f"준비 단계 실패: 송장을 조회하지 못함 {detail_res.status}")
+
+    assert created.total == InvoiceDetail.model_validate(detail_res.json()).total
