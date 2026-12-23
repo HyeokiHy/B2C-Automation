@@ -26,7 +26,8 @@ def assert_unauthorized(res: APIResponse) -> None:
     assert ErrorResponse.model_validate(res.json()).message == "Unauthorized"
 
 
-def test_로그인하면_토큰을_받고_그_토큰으로_내_정보를_조회할_수_있음(api: ApiClient, user: Account) -> None:
+@allure.title("로그인하면 토큰을 받고 그 토큰으로 내 정보를 조회할 수 있음")
+def test_login_returns_token_that_can_fetch_own_profile(api: ApiClient, user: Account) -> None:
     res = login(api, user.email, user.password)
 
     assert res.status == 200
@@ -40,11 +41,13 @@ def test_로그인하면_토큰을_받고_그_토큰으로_내_정보를_조회�
     assert (profile.id, profile.email) == (user.id, user.email)
 
 
-def test_로그인할_때_이메일의_대소문자를_구분하지_않음(api: ApiClient, user: Account) -> None:
+@allure.title("로그인할 때 이메일의 대소문자를 구분하지 않음")
+def test_login_ignores_email_case(api: ApiClient, user: Account) -> None:
     assert login(api, user.email.upper(), user.password).status == 200
 
 
-def test_비밀번호가_틀린_경우와_없는_계정의_응답이_같음(api: ApiClient, user: Account) -> None:
+@allure.title("비밀번호가 틀린 경우와 없는 계정의 응답이 같음")
+def test_wrong_password_and_unknown_account_return_same_response(api: ApiClient, user: Account) -> None:
     # 응답이 다르면 어떤 이메일이 가입되어 있는지 알아낼 수 있다.
     wrong_password = login(api, user.email, generate_password())
     unknown_email = login(api, unique_email(), generate_password())
@@ -54,14 +57,16 @@ def test_비밀번호가_틀린_경우와_없는_계정의_응답이_같음(api:
     assert AuthErrorResponse.model_validate(wrong_password.json()).error == "Unauthorized"
 
 
-def test_이메일과_비밀번호가_비어_있으면_로그인할_수_없음(api: ApiClient) -> None:
+@allure.title("이메일과 비밀번호가 비어 있으면 로그인할 수 없음")
+def test_login_requires_email_and_password(api: ApiClient) -> None:
     res = login(api, "", "")
 
     assert res.status == 401
     assert AuthErrorResponse.model_validate(res.json()).error == "Invalid login request"
 
 
-def test_비밀번호를_3번_틀리면_계정이_잠겨_맞는_비밀번호로도_로그인할_수_없음(api: ApiClient, user: Account) -> None:
+@allure.title("비밀번호를 3번 틀리면 계정이 잠겨 맞는 비밀번호로도 로그인할 수 없음")
+def test_account_is_locked_after_three_wrong_passwords(api: ApiClient, user: Account) -> None:
     for attempt in range(1, 4):
         assert login(api, user.email, generate_password()).status == 401, f"{attempt}번째 시도"
 
@@ -71,7 +76,8 @@ def test_비밀번호를_3번_틀리면_계정이_잠겨_맞는_비밀번호로�
     assert AuthErrorResponse.model_validate(res.json()).error == LOCKED
 
 
-def test_로그인에_성공하면_틀린_횟수가_초기화됨(api: ApiClient, user: Account) -> None:
+@allure.title("로그인에 성공하면 틀린 횟수가 초기화됨")
+def test_successful_login_resets_failed_attempts(api: ApiClient, user: Account) -> None:
     # 초기화되지 않으면 둘째 묶음에서 누적 4번이 되어 잠긴다.
     for _ in range(2):
         for _ in range(2):
@@ -79,12 +85,14 @@ def test_로그인에_성공하면_틀린_횟수가_초기화됨(api: ApiClient,
         assert login(api, user.email, user.password).status == 200
 
 
+@allure.title("올바른 토큰이 없으면 내 정보를 조회할 수 없음 [{param_id}]")
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer invalid"}], ids=["no-token", "invalid-token"])
-def test_올바른_토큰이_없으면_내_정보를_조회할_수_없음(api: ApiClient, headers: dict[str, str]) -> None:
+def test_profile_requires_valid_token(api: ApiClient, headers: dict[str, str]) -> None:
     assert_unauthorized(api.get("/users/me", headers=headers))
 
 
-def test_토큰을_갱신하면_새_토큰만_쓸_수_있음(api: ApiClient, user: Account) -> None:
+@allure.title("토큰을 갱신하면 새 토큰만 쓸 수 있음")
+def test_refresh_replaces_old_token(api: ApiClient, user: Account) -> None:
     old = get_token(api, user)
 
     res = get_with_token(api, "/users/refresh", old)
@@ -95,7 +103,8 @@ def test_토큰을_갱신하면_새_토큰만_쓸_수_있음(api: ApiClient, use
     assert_unauthorized(get_with_token(api, "/users/me", old))
 
 
-def test_로그아웃하면_토큰을_더_쓸_수_없음(api: ApiClient, user: Account) -> None:
+@allure.title("로그아웃하면 토큰을 더 쓸 수 없음")
+def test_logout_invalidates_token(api: ApiClient, user: Account) -> None:
     token = get_token(api, user)
 
     res = get_with_token(api, "/users/logout", token)
@@ -105,7 +114,8 @@ def test_로그아웃하면_토큰을_더_쓸_수_없음(api: ApiClient, user: A
     assert_unauthorized(get_with_token(api, "/users/me", token))
 
 
-def test_일반_사용자는_자기_계정을_삭제할_수_없음(api: ApiClient, user: Account) -> None:
+@allure.title("일반 사용자는 자기 계정을 삭제할 수 없음")
+def test_regular_user_cannot_delete_own_account(api: ApiClient, user: Account) -> None:
     token = get_token(api, user)
 
     res = api.delete(f"/users/{user.id}", headers=bearer(token))

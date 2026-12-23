@@ -43,7 +43,8 @@ def prices(products: list[ProductListItem]) -> list[str]:
     return [f"${p.price:.2f}" for p in products]
 
 
-def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage, catalog: list[ProductListItem]) -> None:
+@allure.title("첫 페이지에 상품의 이름과 가격이 표시됨")
+def test_first_page_shows_product_names_and_prices(home: HomePage, catalog: list[ProductListItem]) -> None:
     first_page = catalog[:PER_PAGE]
 
     expect(home.names).to_have_text(names(first_page))
@@ -51,7 +52,8 @@ def test_첫_페이지에_상품의_이름과_가격이_표시됨(home: HomePage
     expect(home.active_page).to_have_text("1")
 
 
-def test_품절_상품에만_품절_표시가_있음(api: ApiClient, home: HomePage) -> None:
+@allure.title("품절 상품에만 품절 표시가 있음")
+def test_out_of_stock_label_appears_only_on_out_of_stock_products(api: ApiClient, home: HomePage) -> None:
     # 목록은 조회 조건마다 따로 캐시되어 재고가 잠시 다를 수 있다. 화면과 같은 조건으로 조회해 비교한다.
     first_page = get_page(api, "/products", ProductPage, page=1, between="price,1,100", is_rental="false").data
     expect(home.names).to_have_text(names(first_page))
@@ -59,14 +61,16 @@ def test_품절_상품에만_품절_표시가_있음(api: ApiClient, home: HomeP
     expect(home.names_of_out_of_stock()).to_have_text(names([p for p in first_page if not p.in_stock]))
 
 
-def test_페이지를_이동하면_이어지는_상품이_표시됨(home: HomePage, catalog: list[ProductListItem]) -> None:
+@allure.title("페이지를 이동하면 이어지는 상품이 표시됨")
+def test_changing_page_shows_next_products(home: HomePage, catalog: list[ProductListItem]) -> None:
     home.go_to_page(2)
 
     expect(home.names).to_have_text(names(catalog[PER_PAGE : PER_PAGE * 2]))
     expect(home.active_page).to_have_text("2")
 
 
-def test_마지막_페이지에서는_다음_버튼이_비활성화됨(home: HomePage, catalog: list[ProductListItem]) -> None:
+@allure.title("마지막 페이지에서는 다음 버튼이 비활성화됨")
+def test_next_button_is_disabled_on_last_page(home: HomePage, catalog: list[ProductListItem]) -> None:
     last_page = (len(catalog) - 1) // PER_PAGE + 1
 
     home.go_to_page(last_page)
@@ -75,10 +79,9 @@ def test_마지막_페이지에서는_다음_버튼이_비활성화됨(home: Hom
     expect(home.next_page).to_contain_class("disabled")
 
 
+@allure.title("가격으로 정렬하면 전체 상품이 가격 순서로 표시됨 [{param_id}]")
 @pytest.mark.parametrize("reverse", [False, True], ids=["asc", "desc"])
-def test_가격으로_정렬하면_전체_상품이_가격_순서로_표시됨(
-    home: HomePage, catalog: list[ProductListItem], reverse: bool
-) -> None:
+def test_sort_by_price_orders_all_products(home: HomePage, catalog: list[ProductListItem], reverse: bool) -> None:
     home.sort_by("price,desc" if reverse else "price,asc")
 
     # 가격이 같은 상품끼리의 순서는 정해져 있지 않으므로 가격만 비교한다.
@@ -86,16 +89,16 @@ def test_가격으로_정렬하면_전체_상품이_가격_순서로_표시됨(
     expect(home.prices).to_have_text(prices(expected[:PER_PAGE]))
 
 
+@allure.title("이름으로 정렬하면 전체 상품이 이름 순서로 표시됨 [{param_id}]")
 @pytest.mark.parametrize("reverse", [False, True], ids=["asc", "desc"])
-def test_이름으로_정렬하면_전체_상품이_이름_순서로_표시됨(
-    home: HomePage, catalog: list[ProductListItem], reverse: bool
-) -> None:
+def test_sort_by_name_orders_all_products(home: HomePage, catalog: list[ProductListItem], reverse: bool) -> None:
     home.sort_by("name,desc" if reverse else "name,asc")
 
     expected = sorted(catalog, key=lambda p: p.name.lower(), reverse=reverse)
     expect(home.names).to_have_text(names(expected[:PER_PAGE]))
 
 
+@allure.title("정렬한 목록에 필터를 선택하면 조건에 맞는 상품만 정렬된 채로 표시됨 [{param_id}]")
 @pytest.mark.parametrize(
     ("label", "matches"),
     [
@@ -104,7 +107,7 @@ def test_이름으로_정렬하면_전체_상품이_이름_순서로_표시됨(
         pytest.param("Show only eco-friendly products", lambda p: p.is_eco_friendly, id="eco-friendly"),
     ],
 )
-def test_정렬한_목록에_필터를_선택하면_조건에_맞는_상품만_정렬된_채로_표시됨(
+def test_filter_on_sorted_list_keeps_sort_order(
     home: HomePage, catalog: list[ProductListItem], label: str, matches: Callable[[ProductListItem], bool]
 ) -> None:
     by_name = sorted(catalog, key=lambda p: p.name.lower())
@@ -118,7 +121,8 @@ def test_정렬한_목록에_필터를_선택하면_조건에_맞는_상품만_�
     expect(home.names).to_have_text(names(expected[:PER_PAGE]))
 
 
-def test_검색하면_이름에_검색어가_든_상품과_검색어가_표시됨(home: HomePage, catalog: list[ProductListItem]) -> None:
+@allure.title("검색하면 이름에 검색어가 든 상품과 검색어가 표시됨")
+def test_search_shows_matching_products_and_search_term(home: HomePage, catalog: list[ProductListItem]) -> None:
     expected = [p for p in catalog if "pliers" in p.name.lower().split()]
     assert expected, "비교할 상품이 없음"
 
@@ -128,14 +132,16 @@ def test_검색하면_이름에_검색어가_든_상품과_검색어가_표시�
     expect(home.names).to_have_text(names(expected))
 
 
-def test_검색_결과가_없으면_안내_문구가_표시됨(home: HomePage) -> None:
+@allure.title("검색 결과가 없으면 안내 문구가 표시됨")
+def test_search_without_result_shows_message(home: HomePage) -> None:
     home.search("zzzznotfound")
 
     expect(home.no_results).to_have_text("There are no products found.")
     expect(home.names).to_have_count(0)
 
 
-def test_검색을_초기화하면_처음_목록으로_돌아감(home: HomePage, catalog: list[ProductListItem]) -> None:
+@allure.title("검색을 초기화하면 처음 목록으로 돌아감")
+def test_clearing_search_restores_initial_list(home: HomePage, catalog: list[ProductListItem]) -> None:
     home.search("pliers")
     expect(home.search_caption).to_be_visible()
 
@@ -145,9 +151,8 @@ def test_검색을_초기화하면_처음_목록으로_돌아감(home: HomePage,
     expect(home.search_caption).to_have_count(0)
 
 
-def test_상품을_선택하면_상세_화면에_같은_상품이_표시됨(
-    page: Page, home: HomePage, catalog: list[ProductListItem]
-) -> None:
+@allure.title("상품을 선택하면 상세 화면에 같은 상품이 표시됨")
+def test_selecting_product_opens_its_detail_page(page: Page, home: HomePage, catalog: list[ProductListItem]) -> None:
     product = catalog[0]
 
     home.open_product(product.name)
@@ -160,8 +165,9 @@ def test_상품을_선택하면_상세_화면에_같은_상품이_표시됨(
     expect(detail.brand).to_have_text(product.brand.name)
 
 
+@allure.title("다른 페이지에서 정렬하면 페이지 표시도 1로 돌아감")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-006: 정렬하면 목록은 1페이지인데 표시는 그대로임")
-def test_다른_페이지에서_정렬하면_페이지_표시도_1로_돌아감(home: HomePage, catalog: list[ProductListItem]) -> None:
+def test_sorting_from_another_page_resets_page_indicator(home: HomePage, catalog: list[ProductListItem]) -> None:
     with precondition():
         home.go_to_page(3)
         expect(home.active_page).to_have_text("3")
@@ -172,8 +178,9 @@ def test_다른_페이지에서_정렬하면_페이지_표시도_1로_돌아감(
     expect(home.active_page).to_have_text("1")
 
 
+@allure.title("정렬을 고른 뒤 검색하면 검색 결과도 정렬됨")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-007: 정렬을 고른 뒤 검색하면 정렬이 적용되지 않음")
-def test_정렬을_고른_뒤_검색하면_검색_결과도_정렬됨(home: HomePage, catalog: list[ProductListItem]) -> None:
+def test_search_after_sorting_keeps_sort_order(home: HomePage, catalog: list[ProductListItem]) -> None:
     expected = sorted((p for p in catalog if "pliers" in p.name.lower().split()), key=lambda p: p.price)
     with precondition():
         assert prices(expected) != prices([p for p in catalog if p in expected]), "정렬 여부를 구분할 수 없는 데이터"
@@ -187,8 +194,9 @@ def test_정렬을_고른_뒤_검색하면_검색_결과도_정렬됨(home: Home
     expect(home.prices).to_have_text(prices(expected))
 
 
+@allure.title("첫 목록이 늦게 도착해도 검색 결과가 유지됨")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-008: 늦게 온 이전 응답이 검색 결과를 덮어씀")
-def test_첫_목록이_늦게_도착해도_검색_결과가_유지됨(page: Page, catalog: list[ProductListItem]) -> None:
+def test_late_initial_list_keeps_search_results(page: Page, catalog: list[ProductListItem]) -> None:
     expected = names([p for p in catalog if "pliers" in p.name.lower().split()])
     held: list[Route] = []
     home = HomePage(page)

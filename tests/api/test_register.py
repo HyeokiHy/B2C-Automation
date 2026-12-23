@@ -12,7 +12,10 @@ from toolshop.users import Account, registration_data
 pytestmark = [pytest.mark.api, allure.feature("회원 가입")]
 
 
-def test_필수_항목만으로_가입하면_입력한_정보가_반환됨(api: ApiClient, delete_later: Callable[[str], None]) -> None:
+@allure.title("필수 항목만으로 가입하면 입력한 정보가 반환됨")
+def test_register_with_required_fields_returns_submitted_data(
+    api: ApiClient, delete_later: Callable[[str], None]
+) -> None:
     data = registration_data()
 
     res = api.post("/users/register", data=data)
@@ -25,14 +28,16 @@ def test_필수_항목만으로_가입하면_입력한_정보가_반환됨(api: 
     assert registered.last_name == data["last_name"]
 
 
-def test_이미_가입된_이메일로는_가입할_수_없음(api: ApiClient, user: Account) -> None:
+@allure.title("이미 가입된 이메일로는 가입할 수 없음")
+def test_duplicate_email_is_rejected(api: ApiClient, user: Account) -> None:
     res = api.post("/users/register", data=registration_data(email=user.email))
 
     assert res.status == 409
     assert res.json() == {"email": ["A customer with this email address already exists."]}
 
 
-def test_필수_항목이_없으면_항목별_오류를_반환함(api: ApiClient) -> None:
+@allure.title("필수 항목이 없으면 항목별 오류를 반환함")
+def test_missing_required_fields_return_error_per_field(api: ApiClient) -> None:
     res = api.post("/users/register", data={})
 
     assert res.status == 422
@@ -44,6 +49,7 @@ def test_필수_항목이_없으면_항목별_오류를_반환함(api: ApiClient
     }
 
 
+@allure.title("규칙에 맞지 않는 비밀번호는 이유와 함께 거부됨 [{param_id}]")
 @pytest.mark.parametrize(
     ("password", "errors"),
     [
@@ -64,7 +70,7 @@ def test_필수_항목이_없으면_항목별_오류를_반환함(api: ApiClient
         ),
     ],
 )
-def test_규칙에_맞지_않는_비밀번호는_이유와_함께_거부됨(api: ApiClient, password: str, errors: list[str]) -> None:
+def test_invalid_password_is_rejected_with_reason(api: ApiClient, password: str, errors: list[str]) -> None:
     res = api.post("/users/register", data=registration_data(password=password))
 
     assert res.status == 422
@@ -73,8 +79,9 @@ def test_규칙에_맞지_않는_비밀번호는_이유와_함께_거부됨(api:
 
 # raises: 거부하지 않은 경우(AssertionError)만 알려진 결함으로 본다. 서버 오류 등은 그대로 실패한다.
 # strict: 사이트가 고쳐져 통과하면 실패로 알려 준다.
+@allure.title("형식이 잘못된 이메일은 거부됨")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-001: 이메일 형식을 확인하지 않고 가입됨")
-def test_형식이_잘못된_이메일은_거부됨(api: ApiClient, delete_later: Callable[[str], None]) -> None:
+def test_malformed_email_is_rejected(api: ApiClient, delete_later: Callable[[str], None]) -> None:
     data = registration_data()
     data["email"] = data["email"].replace("@example.com", "")  # @와 도메인이 없는 값
 

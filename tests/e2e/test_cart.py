@@ -52,9 +52,8 @@ def cart_with(page: Page) -> Callable[..., CartPage]:
     return open_cart
 
 
-def test_상품을_담으면_알림이_나오고_장바구니에_수량과_금액이_표시됨(
-    page: Page, products: list[ProductListItem]
-) -> None:
+@allure.title("상품을 담으면 알림이 나오고 장바구니에 수량과 금액이 표시됨")
+def test_adding_product_shows_notification_and_updates_cart(page: Page, products: list[ProductListItem]) -> None:
     product = products[0]
     detail, header, cart = ProductDetailPage(page), Header(page), CartPage(page)
 
@@ -72,6 +71,7 @@ def test_상품을_담으면_알림이_나오고_장바구니에_수량과_금�
     expect(cart.total).to_have_text(amount((product, 2)))
 
 
+@allure.title("상세 화면은 잘못된 수량을 담을 수 있는 수량으로 고침 [{param_id}]")
 @pytest.mark.parametrize(
     ("value", "corrected"),
     [
@@ -80,7 +80,7 @@ def test_상품을_담으면_알림이_나오고_장바구니에_수량과_금�
         pytest.param("2.5", "2", id="decimal"),
     ],
 )
-def test_상세_화면은_잘못된_수량을_담을_수_있는_수량으로_고침(
+def test_product_page_corrects_invalid_quantity(
     page: Page, products: list[ProductListItem], value: str, corrected: str
 ) -> None:
     detail = ProductDetailPage(page)
@@ -93,7 +93,8 @@ def test_상세_화면은_잘못된_수량을_담을_수_있는_수량으로_고
     expect(Header(page).cart_quantity).to_have_text(corrected)
 
 
-def test_품절_상품은_담기_버튼이_비활성화됨(page: Page, api: ApiClient) -> None:
+@allure.title("품절 상품은 담기 버튼이 비활성화됨")
+def test_out_of_stock_product_has_disabled_add_button(page: Page, api: ApiClient) -> None:
     listed = (p for p in get_all(api, "/products", ProductPage) if not p.in_stock)
     product = next((p for p in listed if not is_in_stock(api, p.id)), None)
     assert product, "품절 상품이 없음"
@@ -105,7 +106,8 @@ def test_품절_상품은_담기_버튼이_비활성화됨(page: Page, api: ApiC
     expect(detail.add_button).to_be_disabled()
 
 
-def test_한_상품의_수량을_바꾸면_그_상품의_금액과_합계만_바뀌고_새로고침해도_유지됨(
+@allure.title("한 상품의 수량을 바꾸면 그 상품의 금액과 합계만 바뀌고 새로고침해도 유지됨")
+def test_changing_quantity_updates_only_that_line_and_total(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
 ) -> None:
     changed, other = products[:2]
@@ -125,11 +127,12 @@ def test_한_상품의_수량을_바꾸면_그_상품의_금액과_합계만_바
             expect(Header(page).cart_quantity).to_have_text("5")
 
 
+@allure.title("장바구니에서 범위를 벗어난 수량은 1과 99 사이로 고쳐짐 [{param_id}]")
 @pytest.mark.parametrize(
     ("value", "corrected"),
     [pytest.param("0", 1, id="zero"), pytest.param("100", MAX_QUANTITY, id="over-max")],
 )
-def test_장바구니에서_범위를_벗어난_수량은_1과_99_사이로_고쳐짐(
+def test_cart_corrects_out_of_range_quantity(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem], value: str, corrected: int
 ) -> None:
     product = products[0]
@@ -142,7 +145,8 @@ def test_장바구니에서_범위를_벗어난_수량은_1과_99_사이로_고�
     expect(Header(page).cart_quantity).to_have_text(str(corrected))
 
 
-def test_상품을_삭제하면_남은_상품만_계산되고_모두_삭제하면_빈_장바구니가_됨(
+@allure.title("상품을 삭제하면 남은 상품만 계산되고 모두 삭제하면 빈 장바구니가 됨")
+def test_removing_products_updates_total_until_cart_is_empty(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
 ) -> None:
     removed, kept = products[:2]
@@ -159,7 +163,8 @@ def test_상품을_삭제하면_남은_상품만_계산되고_모두_삭제하�
     expect(Header(page).cart_quantity).to_have_count(0)
 
 
-def test_로그인해도_담아_둔_상품이_유지됨(
+@allure.title("로그인해도 담아 둔 상품이 유지됨")
+def test_cart_is_kept_after_login(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem], user: Account
 ) -> None:
     product = products[0]
@@ -176,8 +181,9 @@ def test_로그인해도_담아_둔_상품이_유지됨(
     expect(cart.total).to_have_text(amount((product, 3)))
 
 
+@allure.title("거부된 수량은 상품 금액에 반영되지 않음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-010: 거부된 수량으로 상품 금액이 바뀜")
-def test_거부된_수량은_상품_금액에_반영되지_않음(
+def test_rejected_quantity_does_not_change_line_price(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
 ) -> None:
     product = products[0]

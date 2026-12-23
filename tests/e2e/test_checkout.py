@@ -106,7 +106,8 @@ def open_payment(
     return go
 
 
-def test_로그인하지_않고_담은_상품을_주문_과정에서_로그인해_주문할_수_있음(
+@allure.title("로그인하지 않고 담은 상품을 주문 과정에서 로그인해 주문할 수 있음")
+def test_guest_cart_can_be_ordered_after_login_during_checkout(
     page: Page, products: list[ProductListItem], customer: Account, billing: dict[str, str]
 ) -> None:
     product = products[0]
@@ -153,7 +154,8 @@ def test_로그인하지_않고_담은_상품을_주문_과정에서_로그인�
     )
 
 
-def test_주소를_모두_채워야_결제_단계로_갈_수_있음(
+@allure.title("주소를 모두 채워야 결제 단계로 갈 수 있음")
+def test_payment_step_requires_complete_address(
     signed_in_page: Page, products: list[ProductListItem], billing: dict[str, str]
 ) -> None:
     checkout = add_to_cart_and_open(signed_in_page, products[0], signed_in=True)
@@ -202,7 +204,8 @@ def saved_address(billing: dict[str, str]) -> dict[str, str]:
     return address | {"house_number": "7"}
 
 
-def test_프로필에_저장한_주소가_청구지_주소에_채워짐(
+@allure.title("프로필에 저장한 주소가 청구지 주소에 채워짐")
+def test_saved_profile_address_is_prefilled(
     open_saved_address: Callable[[dict[str, str]], CheckoutPage], saved_address: dict[str, str]
 ) -> None:
     checkout = open_saved_address(saved_address)
@@ -212,6 +215,7 @@ def test_프로필에_저장한_주소가_청구지_주소에_채워짐(
     expect(checkout.address_submit).to_be_enabled()
 
 
+@allure.title("결제 수단마다 결제를 확인하면 주문을 확정할 수 있음 [{param_id}]")
 @pytest.mark.parametrize(
     ("method", "details"),
     [
@@ -230,7 +234,7 @@ def test_프로필에_저장한_주소가_청구지_주소에_채워짐(
         ),
     ],
 )
-def test_결제_수단마다_결제를_확인하면_주문을_확정할_수_있음(
+def test_order_can_be_confirmed_after_payment_check(
     open_payment: Callable[[], CheckoutPage], method: str, details: dict[str, str]
 ) -> None:
     checkout = open_payment()
@@ -246,6 +250,7 @@ def test_결제_수단마다_결제를_확인하면_주문을_확정할_수_있�
     expect(checkout.payment_submit).to_be_enabled()
 
 
+@allure.title("결제 정보의 형식이 잘못되면 안내하고 결제를 확인할 수 없음 [{param_id}]")
 @pytest.mark.parametrize(
     ("method", "details", "errors"),
     [
@@ -280,7 +285,7 @@ def test_결제_수단마다_결제를_확인하면_주문을_확정할_수_있�
         ),
     ],
 )
-def test_결제_정보의_형식이_잘못되면_안내하고_결제를_확인할_수_없음(
+def test_invalid_payment_details_show_errors_and_block_payment_check(
     signed_in_page: Page,
     open_payment: Callable[[], CheckoutPage],
     method: str,
@@ -297,8 +302,9 @@ def test_결제_정보의_형식이_잘못되면_안내하고_결제를_확인�
     expect(checkout.payment_submit).to_be_disabled()
 
 
+@allure.title("주문 확정을 두 번 눌러도 주문은 한 건만 생김")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-011: 주문 확정을 두 번 누르면 주문이 두 건 생김")
-def test_주문_확정을_두_번_눌러도_주문은_한_건만_생김(
+def test_double_click_on_confirm_creates_single_order(
     api: ApiClient, signed_in_page: Page, token: str, open_payment: Callable[[], CheckoutPage]
 ) -> None:
     def invoice_count() -> int:
@@ -331,8 +337,9 @@ def test_주문_확정을_두_번_눌러도_주문은_한_건만_생김(
     assert after - before == 1
 
 
+@allure.title("결제 수단을 바꾸면 결제를 다시 확인해야 함")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-012: 결제 수단을 바꿔도 결제 확인 결과가 남음")
-def test_결제_수단을_바꾸면_결제를_다시_확인해야_함(open_payment: Callable[[], CheckoutPage]) -> None:
+def test_changing_payment_method_requires_new_payment_check(open_payment: Callable[[], CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
         checkout.choose_payment("cash-on-delivery")
@@ -344,8 +351,9 @@ def test_결제_수단을_바꾸면_결제를_다시_확인해야_함(open_payme
     expect(checkout.payment_submit).to_have_text("Check payment")
 
 
+@allure.title("카드 소유자 이름이 거부되면 이유를 안내함")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-013: 카드 소유자 이름의 오류 안내가 비어 있음")
-def test_카드_소유자_이름이_거부되면_이유를_안내함(open_payment: Callable[[], CheckoutPage]) -> None:
+def test_rejected_card_holder_name_shows_reason(open_payment: Callable[[], CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
         checkout.choose_payment("credit-card")
@@ -356,8 +364,9 @@ def test_카드_소유자_이름이_거부되면_이유를_안내함(open_paymen
     expect(checkout.field_error("card_holder_name")).to_have_text(re.compile(r"\S"))
 
 
+@allure.title("프로필이 늦게 도착해도 입력한 주소가 유지됨")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-014: 늦게 온 프로필이 입력한 주소를 덮어씀")
-def test_프로필이_늦게_도착해도_입력한_주소가_유지됨(
+def test_late_profile_response_keeps_entered_address(
     page: Page, products: list[ProductListItem], user: Account, billing: dict[str, str]
 ) -> None:
     held: list[Route] = []
@@ -385,8 +394,9 @@ def test_프로필이_늦게_도착해도_입력한_주소가_유지됨(
     expect(checkout.address_submit).to_be_enabled()
 
 
+@allure.title("저장한 주소가 우편번호 조회 결과와 달라도 유지됨")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-015: 저장한 주소가 우편번호 조회 결과로 바뀜")
-def test_저장한_주소가_우편번호_조회_결과와_달라도_유지됨(
+def test_saved_address_is_kept_when_it_differs_from_postcode_lookup(
     page: Page, open_saved_address: Callable[[dict[str, str]], CheckoutPage], saved_address: dict[str, str]
 ) -> None:
     saved = saved_address | {"street": "Saved Street", "city": "Saved City"}

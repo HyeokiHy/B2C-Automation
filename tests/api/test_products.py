@@ -16,7 +16,8 @@ pytestmark = [pytest.mark.api, allure.feature("상품")]
 SearchPage = Page[ProductSearchItem]
 
 
-def test_상품_목록_첫_페이지가_페이지_정보와_함께_반환됨(api: ApiClient) -> None:
+@allure.title("상품 목록 첫 페이지가 페이지 정보와 함께 반환됨")
+def test_first_page_has_products_and_page_info(api: ApiClient) -> None:
     res = api.get("/products")
 
     assert res.status == 200
@@ -31,7 +32,8 @@ def test_상품_목록_첫_페이지가_페이지_정보와_함께_반환됨(api
     assert page.to == len(page.data)
 
 
-def test_둘째_페이지는_첫_페이지에_이어지는_다른_상품을_반환함(api: ApiClient) -> None:
+@allure.title("둘째 페이지는 첫 페이지에 이어지는 다른 상품을 반환함")
+def test_second_page_continues_from_first_page(api: ApiClient) -> None:
     first = get_page(api, "/products", ProductPage)
     second = get_page(api, "/products", ProductPage, page=2)
 
@@ -41,7 +43,8 @@ def test_둘째_페이지는_첫_페이지에_이어지는_다른_상품을_반�
     assert {p.id for p in first.data}.isdisjoint({p.id for p in second.data})
 
 
-def test_마지막_페이지를_넘기면_200과_빈_목록을_반환함(api: ApiClient) -> None:
+@allure.title("마지막 페이지를 넘기면 200과 빈 목록을 반환함")
+def test_page_beyond_last_returns_empty_list(api: ApiClient) -> None:
     beyond = get_page(api, "/products", ProductPage).last_page + 100
 
     page = get_page(api, "/products", ProductPage, page=beyond)
@@ -53,7 +56,8 @@ def test_마지막_페이지를_넘기면_200과_빈_목록을_반환함(api: Ap
     assert page.total > 0  # 전체 개수는 그대로 알려 준다
 
 
-def test_상품_상세의_값이_목록의_값과_일치함(api: ApiClient) -> None:
+@allure.title("상품 상세의 값이 목록의 값과 일치함")
+def test_product_detail_matches_list(api: ApiClient) -> None:
     listed = get_page(api, "/products", ProductPage).data[0]
 
     res = api.get(f"/products/{listed.id}")
@@ -66,14 +70,16 @@ def test_상품_상세의_값이_목록의_값과_일치함(api: ApiClient) -> N
     assert all(spec.product_id == listed.id for spec in detail.specs)
 
 
-def test_없는_상품_id는_404와_오류_메시지를_반환함(api: ApiClient) -> None:
+@allure.title("없는 상품 id는 404와 오류 메시지를 반환함")
+def test_unknown_product_id_returns_404(api: ApiClient) -> None:
     res = api.get("/products/does-not-exist")
 
     assert res.status == 404
     assert ErrorResponse.model_validate(res.json()).message == "Requested item not found"
 
 
-def test_브랜드로_거르면_그_브랜드의_상품만_빠짐없이_반환됨(api: ApiClient) -> None:
+@allure.title("브랜드로 거르면 그 브랜드의 상품만 빠짐없이 반환됨")
+def test_brand_filter_returns_all_products_of_brand(api: ApiClient) -> None:
     res = api.get("/brands")
     assert res.status == 200, res.text()
     brand = Brand.model_validate(res.json()[0])
@@ -85,15 +91,17 @@ def test_브랜드로_거르면_그_브랜드의_상품만_빠짐없이_반환�
     assert {p.id for p in filtered} == expected
 
 
-def test_없는_브랜드로_거르면_빈_목록을_반환함(api: ApiClient) -> None:
+@allure.title("없는 브랜드로 거르면 빈 목록을 반환함")
+def test_unknown_brand_filter_returns_empty_list(api: ApiClient) -> None:
     page = get_page(api, "/products", ProductPage, by_brand="does-not-exist")
 
     assert page.data == []
     assert page.total == 0
 
 
+@allure.title("검색하면 이름에 검색어가 든 상품을 대소문자 구분 없이 모두 찾음 [{param_id}]")
 @pytest.mark.parametrize("keyword", ["pliers", "PLIERS"], ids=["lowercase", "uppercase"])
-def test_검색하면_이름에_검색어가_든_상품을_대소문자_구분_없이_모두_찾음(api: ApiClient, keyword: str) -> None:
+def test_search_finds_all_matching_names_ignoring_case(api: ApiClient, keyword: str) -> None:
     expected = {p.id for p in get_all(api, "/products", ProductPage) if keyword.lower() in p.name.lower().split()}
     assert expected, f"비교할 상품이 없음: {keyword}"
 
@@ -102,7 +110,8 @@ def test_검색하면_이름에_검색어가_든_상품을_대소문자_구분_�
     assert {p.id for p in found} == expected
 
 
-def test_일치하는_상품이_없는_검색어는_빈_목록을_반환함(api: ApiClient) -> None:
+@allure.title("일치하는 상품이 없는 검색어는 빈 목록을 반환함")
+def test_search_without_match_returns_empty_list(api: ApiClient) -> None:
     page = get_page(api, "/products/search", SearchPage, q="zzzznotfound")
 
     assert page.data == []
