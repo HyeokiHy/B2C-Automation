@@ -22,7 +22,7 @@ from toolshop.pages.login_page import LoginPage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
 from toolshop.schemas import InvoiceListItem, ProductListItem
 from toolshop.schemas import Page as ListPage
-from toolshop.users import Account, bearer
+from toolshop.users import Account, bearer, get_token
 
 pytestmark = [pytest.mark.e2e, allure.feature("주문 과정 화면")]
 
@@ -64,8 +64,22 @@ def profile_loaded(page: Page) -> Iterator[None]:
     프로필이 늦게 도착하면 그 사이 입력한 주소를 덮어쓴다(BUG-014).
     로그인한 상태면 장바구니를 열 때, 주문 과정에서 로그인하면 주소 단계로 넘어갈 때 불러온다.
     """
-    with page.expect_response(lambda r: r.url.endswith("/users/me") and r.request.method == "GET"):
+    # 로그인할 때 나간 요청의 응답이 늦게 올 수 있어, 응답이 아니라 이 조작으로 나간 요청을 기준으로 기다린다.
+    requests: list[Request] = []
+
+    def is_profile(request: Request) -> bool:
+        return request.url.endswith("/users/me") and request.method == "GET"
+
+    def record(request: Request) -> None:
+        if is_profile(request):
+            requests.append(request)
+
+    page.on("request", record)
+    with page.expect_request(is_profile):
         yield
+    page.remove_listener("request", record)
+    for request in requests:
+        request.response()
 
 
 def look_up_billing_address(checkout: CheckoutPage, billing: dict[str, str]) -> None:
@@ -159,32 +173,41 @@ def test_주소를_모두_채워야_결제_단계로_갈_수_있음(
             expect(checkout.address_submit).to_be_enabled()
 
 
+@pytest.fixture
+def open_saved_address(
+    page: Page, api: ApiClient, user: Account, products: list[ProductListItem]
+) -> Callable[[dict[str, str]], CheckoutPage]:
+    """프로필에 주소를 저장하고, 그 계정으로 주소 단계까지 가는 함수."""
+
+    def go(address: dict[str, str]) -> CheckoutPage:
+        profile = {"first_name": "QA", "last_name": "Tester", "email": user.email, "phone": "0612345678"}
+        headers = bearer(get_token(api, user))
+        res = api.put(f"/users/{user.id}", headers=headers, data=profile | {"address": address})
+        assert res.status == 200, res.text()
+
+        checkout = add_to_cart_and_open(page, products[0])
+        checkout.proceed_from_cart()
+        LoginPage(page).login(user.email, user.password)
+        expect(checkout.signed_in_message).to_be_visible()
+        checkout.proceed_from_sign_in()
+        return checkout
+
+    return go
+
+
+@pytest.fixture
+def saved_address(billing: dict[str, str]) -> dict[str, str]:
+    """프로필에 저장할 주소. 우편번호 조회 결과와 같은 주소다."""
+    address = {name: billing[f"billing_{name}"] for name in ("country", "postal_code", "street", "city", "state")}
+    return address | {"house_number": "7"}
+
+
 def test_프로필에_저장한_주소가_청구지_주소에_채워짐(
-    page: Page, api: ApiClient, user: Account, products: list[ProductListItem], billing: dict[str, str]
+    open_saved_address: Callable[[dict[str, str]], CheckoutPage], saved_address: dict[str, str]
 ) -> None:
-    address = {
-        "country": billing["billing_country"],
-        "postal_code": billing["billing_postal_code"],
-        "house_number": "7",
-        # 우편번호 조회 결과와 구분되는 값이다.
-        "street": "Saved Street",
-        "city": "Saved City",
-        "state": "Saved State",
-    }
-    checkout = add_to_cart_and_open(page, products[0])
-    checkout.proceed_from_cart()
-    LoginPage(page).login(user.email, user.password)
-    expect(checkout.signed_in_message).to_be_visible()
-    token = page.evaluate("localStorage.getItem('auth-token')")
-    profile = {"first_name": "QA", "last_name": "Tester", "email": user.email, "phone": "0612345678"}
-    res = api.put(f"/users/{user.id}", headers=bearer(token), data=profile | {"address": address})
-    assert res.status == 200, res.text()
+    checkout = open_saved_address(saved_address)
 
-    page.reload()
-    checkout.proceed_from_cart()
-    checkout.proceed_from_sign_in()
-
-    for name, value in address.items():
+    for name, value in saved_address.items():
         expect(checkout.field(name)).to_have_value(value)
     expect(checkout.address_submit).to_be_enabled()
 
@@ -350,11 +373,28 @@ def test_프로필이_늦게_도착해도_입력한_주소가_유지됨(
         expect(checkout.address_submit).to_be_enabled()
         assert held, "주소 단계에서 프로필을 요청하지 않음"
 
-        with allure.step("붙잡아 둔 프로필 응답을 보냄"), profile_loaded(page):
+        with allure.step("붙잡아 둔 프로필 요청을 보냄"):
             for route in held:
                 route.continue_()
+            for route in held:
+                route.request.response()
         # 응답이 화면에 반영될 때까지 기다린다. 반영되지 않는 것이 정상이라 기다릴 화면 변화가 없다.
         page.wait_for_timeout(1000)
 
     expect(checkout.field("postal_code")).to_have_value(billing["billing_postal_code"])
     expect(checkout.address_submit).to_be_enabled()
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-015: 저장한 주소가 우편번호 조회 결과로 바뀜")
+def test_저장한_주소가_우편번호_조회_결과와_달라도_유지됨(
+    page: Page, open_saved_address: Callable[[dict[str, str]], CheckoutPage], saved_address: dict[str, str]
+) -> None:
+    saved = saved_address | {"street": "Saved Street", "city": "Saved City"}
+    with precondition():
+        checkout = open_saved_address(saved)
+        expect(checkout.field("postal_code")).to_have_value(saved["postal_code"])
+    # 저장한 주소가 잠깐 보였다가 바뀐다. 조회하지 않는 것이 정상일 수 있어 특정 요청을 기다리지 않는다.
+    page.wait_for_timeout(2500)
+
+    expect(checkout.field("street")).to_have_value(saved["street"])
+    expect(checkout.field("city")).to_have_value(saved["city"])
