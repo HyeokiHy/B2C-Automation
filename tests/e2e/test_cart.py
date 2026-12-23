@@ -11,6 +11,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.helpers import precondition
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.pages.cart_page import CartPage
 from toolshop.pages.header import Header
@@ -182,7 +183,7 @@ def test_cart_is_kept_after_login(
 
 
 @allure.title("거부된 수량은 상품 금액에 반영되지 않음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-010: 거부된 수량으로 상품 금액이 바뀜")
+@known_bug("BUG-010")
 def test_rejected_quantity_does_not_change_line_price(
     page: Page, cart_with: Callable[..., CartPage], products: list[ProductListItem]
 ) -> None:

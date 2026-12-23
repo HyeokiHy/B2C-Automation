@@ -50,6 +50,8 @@ toolshop/        테스트가 함께 쓰는 공통 코드 (설정, API client, �
   pages/         화면별 Page Object
 tests/           테스트
   conftest.py    공통 fixture
+  known_bugs.py  알려진 결함 표시 (목록은 docs/known-bugs.md)
+  summary.py     CI 실행 화면에 남기는 결과 요약
   api/           API 테스트 (브라우저 없이 실행)
   e2e/           브라우저로 실제 화면을 확인하는 테스트
   unit/          공통 코드 자체의 테스트 (비밀 값 가리기)
@@ -60,6 +62,7 @@ docs/            확인한 API·화면 동작, 알려진 결함, 설계 결정 �
 
 GitHub Actions에서 main push와 PR마다 정적 검사 → API·단위 테스트 순서로 실행합니다.
 정적 검사가 실패하면 외부 데모 사이트로 테스트 요청을 보내지 않습니다.
+실행 화면의 Summary에서 결과와 재현된 결함 목록을 볼 수 있습니다.
 Allure 리포트는 실행 화면의 Artifacts에서 `allure-report`로 내려받을 수 있습니다 (14일 보관).
 
 **E2E 테스트는 CI에서 실행하지 않습니다.** 대상 사이트가 GitHub Actions의 접속을 봇 확인으로 막기 때문입니다.

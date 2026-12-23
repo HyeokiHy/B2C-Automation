@@ -1,5 +1,6 @@
 """모든 테스트가 함께 쓰는 fixture."""
 
+import os
 import platform
 import warnings
 from collections.abc import Callable, Generator, Iterator
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Playwright
 
+from tests.summary import build_summary
 from toolshop.api import ApiClient
 from toolshop.carts import create_cart
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
@@ -25,6 +27,13 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     if results_dir and Path(results_dir).is_dir():
         lines = [f"BASE_URL={BASE_URL}", f"API_URL={API_URL}", f"Python={platform.python_version()}"]
         Path(results_dir, "environment.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """GitHub Actions에서 실행하면 결과 요약을 실행 화면에 남긴다."""
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(path).open("a", encoding="utf-8") as file:
+            file.write(build_summary(terminalreporter.stats))
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

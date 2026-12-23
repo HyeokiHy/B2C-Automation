@@ -1,0 +1,8 @@
+{
+  "categories": [
+    {
+      "name": "알려진 결함",
+      "matchers": { "statuses": ["skipped"], "message": "^XFAIL BUG-" }
+    }
+  ]
+}
