@@ -5,6 +5,7 @@ from collections.abc import Callable
 import allure
 import pytest
 
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.schemas import RegisteredUser
 from toolshop.users import Account, registration_data
@@ -80,7 +81,7 @@ def test_invalid_password_is_rejected_with_reason(api: ApiClient, password: str,
 # raises: 거부하지 않은 경우(AssertionError)만 알려진 결함으로 본다. 서버 오류 등은 그대로 실패한다.
 # strict: 사이트가 고쳐져 통과하면 실패로 알려 준다.
 @allure.title("형식이 잘못된 이메일은 거부됨")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-001: 이메일 형식을 확인하지 않고 가입됨")
+@known_bug("BUG-001")
 def test_malformed_email_is_rejected(api: ApiClient, delete_later: Callable[[str], None]) -> None:
     data = registration_data()
     data["email"] = data["email"].replace("@example.com", "")  # @와 도메인이 없는 값

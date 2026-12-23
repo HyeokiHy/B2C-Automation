@@ -14,6 +14,7 @@ import pytest
 from playwright.sync_api import Page, Request, Route, expect
 
 from tests.e2e.helpers import precondition
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.pages.account_pages import InvoicePage, InvoicesPage
 from toolshop.pages.checkout_page import CheckoutPage
@@ -303,7 +304,7 @@ def test_invalid_payment_details_show_errors_and_block_payment_check(
 
 
 @allure.title("주문 확정을 두 번 눌러도 주문은 한 건만 생김")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-011: 주문 확정을 두 번 누르면 주문이 두 건 생김")
+@known_bug("BUG-011")
 def test_double_click_on_confirm_creates_single_order(
     api: ApiClient, signed_in_page: Page, token: str, open_payment: Callable[[], CheckoutPage]
 ) -> None:
@@ -338,7 +339,7 @@ def test_double_click_on_confirm_creates_single_order(
 
 
 @allure.title("결제 수단을 바꾸면 결제를 다시 확인해야 함")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-012: 결제 수단을 바꿔도 결제 확인 결과가 남음")
+@known_bug("BUG-012")
 def test_changing_payment_method_requires_new_payment_check(open_payment: Callable[[], CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
@@ -352,7 +353,7 @@ def test_changing_payment_method_requires_new_payment_check(open_payment: Callab
 
 
 @allure.title("카드 소유자 이름이 거부되면 이유를 안내함")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-013: 카드 소유자 이름의 오류 안내가 비어 있음")
+@known_bug("BUG-013")
 def test_rejected_card_holder_name_shows_reason(open_payment: Callable[[], CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
@@ -365,7 +366,7 @@ def test_rejected_card_holder_name_shows_reason(open_payment: Callable[[], Check
 
 
 @allure.title("프로필이 늦게 도착해도 입력한 주소가 유지됨")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-014: 늦게 온 프로필이 입력한 주소를 덮어씀")
+@known_bug("BUG-014")
 def test_late_profile_response_keeps_entered_address(
     page: Page, products: list[ProductListItem], user: Account, billing: dict[str, str]
 ) -> None:
@@ -395,7 +396,7 @@ def test_late_profile_response_keeps_entered_address(
 
 
 @allure.title("저장한 주소가 우편번호 조회 결과와 달라도 유지됨")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-015: 저장한 주소가 우편번호 조회 결과로 바뀜")
+@known_bug("BUG-015")
 def test_saved_address_is_kept_when_it_differs_from_postcode_lookup(
     page: Page, open_saved_address: Callable[[dict[str, str]], CheckoutPage], saved_address: dict[str, str]
 ) -> None:

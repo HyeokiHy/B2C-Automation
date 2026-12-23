@@ -10,6 +10,7 @@ from decimal import Decimal
 import allure
 import pytest
 
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.carts import add_item
 from toolshop.invoices import place_order
@@ -140,7 +141,7 @@ def test_unknown_cart_cannot_be_ordered(api: ApiClient, customer: Account, billi
 
 
 @allure.title("거부된 주문은 송장을 남기지 않음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-005: 거부된 주문이 금액 없는 송장을 남김")
+@known_bug("BUG-005")
 def test_rejected_order_leaves_no_invoice(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
     token = get_token(api, customer)
 
@@ -159,7 +160,7 @@ def test_rejected_order_leaves_no_invoice(api: ApiClient, customer: Account, bil
 
 
 @allure.title("빈 장바구니로는 주문할 수 없음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-004: 빈 장바구니로 주문하면 0원 송장이 만들어짐")
+@known_bug("BUG-004")
 def test_empty_cart_cannot_be_ordered(api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str) -> None:
     res = place_order(api, get_token(api, customer), cart_id, billing)
 
@@ -169,7 +170,7 @@ def test_empty_cart_cannot_be_ordered(api: ApiClient, customer: Account, billing
 
 
 @allure.title("주문 응답의 금액이 조회한 송장의 금액과 같음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-009: 주문 응답의 금액이 반올림되지 않음")
+@known_bug("BUG-009")
 def test_order_response_total_matches_fetched_invoice(
     api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> None:

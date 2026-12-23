@@ -6,6 +6,7 @@ import allure
 import pytest
 from playwright.sync_api import APIResponse
 
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.carts import add_item, get_cart, quantities, set_quantity
 from toolshop.schemas import ErrorResponse, Page, ProductListItem, ResultResponse, ValidationErrorResponse
@@ -93,7 +94,7 @@ def test_invalid_quantity_is_rejected_and_cart_is_unchanged(
 
 
 @allure.title("나눠 담아도 최대 수량을 넘을 수 없음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-002: 나눠 담으면 최대 수량 99를 넘길 수 있음")
+@known_bug("BUG-002")
 def test_adding_repeatedly_cannot_exceed_max_quantity(
     api: ApiClient, cart_id: str, products: list[ProductListItem]
 ) -> None:
@@ -107,7 +108,7 @@ def test_adding_repeatedly_cannot_exceed_max_quantity(
 
 
 @allure.title("품절 상품은 담을 수 없음")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-003: 품절 상품이 장바구니에 담김")
+@known_bug("BUG-003")
 def test_out_of_stock_product_cannot_be_added(api: ApiClient, cart_id: str) -> None:
     out_of_stock = None
     page_number, last_page = 1, 1

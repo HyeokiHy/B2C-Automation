@@ -1,0 +1,44 @@
+"""GitHub Actions의 실행 화면(Summary)에 보여 줄 결과 요약."""
+
+import re
+from collections.abc import Mapping, Sequence
+
+import pytest
+
+from tests.known_bugs import KNOWN_BUGS, KnownBug
+
+
+def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str, KnownBug] = KNOWN_BUGS) -> str:
+    """stats는 pytest가 결과별로 모은 목록이다. 비밀 값이 섞일 수 있는 오류 메시지는 넣지 않는다."""
+    reports = {
+        name: [r for r in stats.get(name, []) if isinstance(r, pytest.TestReport | pytest.CollectReport)]
+        for name in ("passed", "xfailed", "failed", "error", "skipped")
+    }
+    fixed = [r for r in reports["failed"] if str(r.longrepr).startswith("[XPASS(strict)]")]
+    broken = [r for r in reports["failed"] if r not in fixed] + reports["error"]
+    reproduced = {bug_id for r in reports["xfailed"] for bug_id in _bug_ids(str(getattr(r, "wasxfail", "")))}
+    checked = reproduced | {bug_id for r in fixed for bug_id in _bug_ids(str(r.longrepr))}
+
+    counts = [len(reports["passed"]), len(reports["xfailed"]), len(broken) + len(fixed), len(reports["skipped"])]
+    lines = [
+        "## 테스트 결과",
+        "",
+        "| 통과 | 알려진 결함 | 실패 | 건너뜀 |",
+        "|---|---|---|---|",
+        f"| {' | '.join(map(str, counts))} |",
+    ]
+    if broken:
+        lines += ["", "### 실패", "", *(f"- `{r.nodeid}`" for r in broken)]
+    if fixed:
+        lines += ["", "### 고쳐진 것으로 보이는 결함", "", "결함을 재현하는 테스트가 통과했습니다."]
+        lines += ["", *(f"- `{r.nodeid}` ({', '.join(_bug_ids(str(r.longrepr)))})" for r in fixed)]
+    if reproduced:
+        lines += ["", "### 재현된 알려진 결함", "", "| 번호 | 내용 |", "|---|---|"]
+        lines += [f"| [{b.id}]({b.url}) | {b.title} |" for b in known_bugs.values() if b.id in reproduced]
+    if not_checked := [b.id for b in known_bugs.values() if b.id not in checked]:
+        lines += ["", f"이번 실행에서 확인하지 않은 알려진 결함: {', '.join(not_checked)}"]
+    return "\n".join(lines) + "\n"
+
+
+def _bug_ids(text: str) -> list[str]:
+    return re.findall(r"BUG-\d+", text)

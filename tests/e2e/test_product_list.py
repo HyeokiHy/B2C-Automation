@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests.e2e.helpers import precondition
+from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.pages.home_page import HomePage
 from toolshop.pages.product_page import ProductPage as ProductDetailPage
@@ -166,7 +167,7 @@ def test_selecting_product_opens_its_detail_page(page: Page, home: HomePage, cat
 
 
 @allure.title("다른 페이지에서 정렬하면 페이지 표시도 1로 돌아감")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-006: 정렬하면 목록은 1페이지인데 표시는 그대로임")
+@known_bug("BUG-006")
 def test_sorting_from_another_page_resets_page_indicator(home: HomePage, catalog: list[ProductListItem]) -> None:
     with precondition():
         home.go_to_page(3)
@@ -179,7 +180,7 @@ def test_sorting_from_another_page_resets_page_indicator(home: HomePage, catalog
 
 
 @allure.title("정렬을 고른 뒤 검색하면 검색 결과도 정렬됨")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-007: 정렬을 고른 뒤 검색하면 정렬이 적용되지 않음")
+@known_bug("BUG-007")
 def test_search_after_sorting_keeps_sort_order(home: HomePage, catalog: list[ProductListItem]) -> None:
     expected = sorted((p for p in catalog if "pliers" in p.name.lower().split()), key=lambda p: p.price)
     with precondition():
@@ -195,7 +196,7 @@ def test_search_after_sorting_keeps_sort_order(home: HomePage, catalog: list[Pro
 
 
 @allure.title("첫 목록이 늦게 도착해도 검색 결과가 유지됨")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-008: 늦게 온 이전 응답이 검색 결과를 덮어씀")
+@known_bug("BUG-008")
 def test_late_initial_list_keeps_search_results(page: Page, catalog: list[ProductListItem]) -> None:
     expected = names([p for p in catalog if "pliers" in p.name.lower().split()])
     held: list[Route] = []
