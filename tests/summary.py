@@ -7,6 +7,9 @@ import pytest
 
 from tests.known_bugs import KNOWN_BUGS, KnownBug
 
+# 연결 실패와 시간 초과(API, 화면), 서버 오류 응답
+SITE_ERROR = re.compile(r"APIRequestContext\.\w+: |net::ERR_|status=5\d\d|(?:실패|응답|못함):? 5\d\d\b")
+
 
 def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str, KnownBug] = KNOWN_BUGS) -> str:
     """stats는 pytest가 결과별로 모은 목록이다. 비밀 값이 섞일 수 있는 오류 메시지는 넣지 않는다."""
@@ -16,6 +19,8 @@ def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str
     }
     fixed = [r for r in reports["failed"] if str(r.longrepr).startswith("[XPASS(strict)]")]
     broken = [r for r in reports["failed"] if r not in fixed] + reports["error"]
+    site_errors = [r for r in broken if SITE_ERROR.search(str(r.longrepr))]
+    others = [r for r in broken if r not in site_errors]
     reproduced = {bug_id for r in reports["xfailed"] for bug_id in _bug_ids(str(getattr(r, "wasxfail", "")))}
     checked = reproduced | {bug_id for r in fixed for bug_id in _bug_ids(str(r.longrepr))}
 
@@ -27,8 +32,12 @@ def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str
         "|---|---|---|---|",
         f"| {' | '.join(map(str, counts))} |",
     ]
-    if broken:
-        lines += ["", "### 실패", "", *(f"- `{r.nodeid}`" for r in broken)]
+    if others:
+        lines += ["", "### 실패", "", *(f"- `{r.nodeid}`" for r in others)]
+    if site_errors:
+        lines += ["", "### 사이트가 응답하지 않거나 5xx를 돌려준 실패", ""]
+        lines += ["일시적인 장애일 수 있습니다. 한 번 다시 실행하고, 또 실패하면 원인을 확인합니다."]
+        lines += ["", *(f"- `{r.nodeid}`" for r in site_errors)]
     if fixed:
         lines += ["", "### 고쳐진 것으로 보이는 결함", "", "결함을 재현하는 테스트가 통과했습니다."]
         lines += ["", *(f"- `{r.nodeid}` ({', '.join(_bug_ids(str(r.longrepr)))})" for r in fixed)]

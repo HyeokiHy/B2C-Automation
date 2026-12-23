@@ -5,8 +5,7 @@ customer 계정 하나로 주문한다. 나머지는 주문을 확정하기 전�
 """
 
 import re
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from decimal import Decimal
 
 import allure
@@ -27,7 +26,6 @@ from toolshop.users import Account, bearer, get_token
 
 pytestmark = [pytest.mark.e2e, allure.feature("주문 과정 화면")]
 
-ADDRESS_FIELDS = ("country", "postal_code", "house_number", "street", "city", "state")
 CREDIT_CARD = {
     "credit_card_number": "1111-2222-3333-4444",
     "expiration_date": "12/2099",
@@ -42,45 +40,14 @@ def signed_in_account(customer: Account) -> Account:
     return customer
 
 
-def add_to_cart_and_open(
-    page: Page, product: ProductListItem, *, quantity: int = 1, signed_in: bool = False
-) -> CheckoutPage:
-    detail, header = ProductDetailPage(page), Header(page)
+def add_to_cart_and_open(page: Page, product: ProductListItem, quantity: int = 1) -> CheckoutPage:
+    detail, header, checkout = ProductDetailPage(page), Header(page), CheckoutPage(page)
     detail.open(product.id)
     detail.set_quantity(str(quantity))
     detail.add_to_cart()
     expect(header.cart_quantity).to_have_text(str(quantity))
-    if signed_in:
-        with profile_loaded(page):
-            header.open_cart()
-    else:
-        header.open_cart()
-    return CheckoutPage(page)
-
-
-@contextmanager
-def profile_loaded(page: Page) -> Iterator[None]:
-    """안에서 한 조작으로 사이트가 프로필을 불러올 때까지 기다린다.
-
-    프로필이 늦게 도착하면 그 사이 입력한 주소를 덮어쓴다(BUG-014).
-    로그인한 상태면 장바구니를 열 때, 주문 과정에서 로그인하면 주소 단계로 넘어갈 때 불러온다.
-    """
-    # 로그인할 때 나간 요청의 응답이 늦게 올 수 있어, 응답이 아니라 이 조작으로 나간 요청을 기준으로 기다린다.
-    requests: list[Request] = []
-
-    def is_profile(request: Request) -> bool:
-        return request.url.endswith("/users/me") and request.method == "GET"
-
-    def record(request: Request) -> None:
-        if is_profile(request):
-            requests.append(request)
-
-    page.on("request", record)
-    with page.expect_request(is_profile):
-        yield
-    page.remove_listener("request", record)
-    for request in requests:
-        request.response()
+    header.open_cart()
+    return checkout
 
 
 def look_up_billing_address(checkout: CheckoutPage, billing: dict[str, str]) -> None:
@@ -92,13 +59,14 @@ def look_up_billing_address(checkout: CheckoutPage, billing: dict[str, str]) -> 
 @pytest.fixture
 def open_payment(
     signed_in_page: Page, products: list[ProductListItem], billing: dict[str, str]
-) -> Callable[[], CheckoutPage]:
-    """로그인한 상태로 상품 1개를 담고 결제 단계까지 가는 함수."""
+) -> Callable[..., CheckoutPage]:
+    """로그인한 상태로 상품 1개를 담고 결제 단계까지 가는 함수. 상품을 지정하지 않으면 products의 첫 상품을 담는다."""
 
-    def go() -> CheckoutPage:
-        checkout = add_to_cart_and_open(signed_in_page, products[0], signed_in=True)
+    def go(product: ProductListItem | None = None) -> CheckoutPage:
+        checkout = add_to_cart_and_open(signed_in_page, product or products[0])
         checkout.proceed_from_cart()
         checkout.proceed_from_sign_in()
+        checkout.wait_for_profile()
         look_up_billing_address(checkout, billing)
         checkout.proceed_from_address()
         expect(checkout.payment_method).to_be_visible()
@@ -109,16 +77,16 @@ def open_payment(
 
 @allure.title("로그인하지 않고 담은 상품을 주문 과정에서 로그인해 주문할 수 있음")
 def test_guest_cart_can_be_ordered_after_login_during_checkout(
-    page: Page, products: list[ProductListItem], customer: Account, billing: dict[str, str]
+    page: Page, products_to_order: list[ProductListItem], customer: Account, billing: dict[str, str]
 ) -> None:
-    product = products[0]
+    product = products_to_order[0]
     checkout = add_to_cart_and_open(page, product, quantity=2)
 
     checkout.proceed_from_cart()
     LoginPage(page).login(customer.email, customer.password)
     expect(checkout.signed_in_message).to_be_visible()
-    with profile_loaded(page):
-        checkout.proceed_from_sign_in()
+    checkout.proceed_from_sign_in()
+    checkout.wait_for_profile()
 
     look_up_billing_address(checkout, billing)
     checkout.proceed_from_address()
@@ -159,17 +127,24 @@ def test_guest_cart_can_be_ordered_after_login_during_checkout(
 def test_payment_step_requires_complete_address(
     signed_in_page: Page, products: list[ProductListItem], billing: dict[str, str]
 ) -> None:
-    checkout = add_to_cart_and_open(signed_in_page, products[0], signed_in=True)
+    checkout = add_to_cart_and_open(signed_in_page, products[0])
     checkout.proceed_from_cart()
     checkout.proceed_from_sign_in()
+    checkout.wait_for_profile()
     expect(checkout.address_submit).to_be_disabled()
 
-    look_up_billing_address(checkout, billing)
+    # 우편번호나 번지를 바꿀 때마다 조회가 다시 나가고, 응답이 오면 방금 비운 칸도 다시 채워진다.
+    # 여기서는 필수 항목만 확인하므로 조회를 막고 직접 입력한다.
+    signed_in_page.route("**/postcode-lookup*", lambda route: route.abort())
+    address = {name: billing[f"billing_{name}"] for name in ("postal_code", "street", "city", "state")}
+    address |= {"house_number": "1"}
+    checkout.field("country").select_option(billing["billing_country"])
+    for name, value in address.items():
+        checkout.field(name).fill(value)
     expect(checkout.address_submit).to_be_enabled()
 
-    for name in ADDRESS_FIELDS[1:]:
+    for name, value in address.items():
         with allure.step(f"{name}만 비움"):
-            value = checkout.field(name).input_value()
             checkout.field(name).fill("")
             expect(checkout.address_submit).to_be_disabled()
             checkout.field(name).fill(value)
@@ -236,7 +211,7 @@ def test_saved_profile_address_is_prefilled(
     ],
 )
 def test_order_can_be_confirmed_after_payment_check(
-    open_payment: Callable[[], CheckoutPage], method: str, details: dict[str, str]
+    open_payment: Callable[..., CheckoutPage], method: str, details: dict[str, str]
 ) -> None:
     checkout = open_payment()
     expect(checkout.payment_submit).to_be_disabled()
@@ -288,7 +263,7 @@ def test_order_can_be_confirmed_after_payment_check(
 )
 def test_invalid_payment_details_show_errors_and_block_payment_check(
     signed_in_page: Page,
-    open_payment: Callable[[], CheckoutPage],
+    open_payment: Callable[..., CheckoutPage],
     method: str,
     details: dict[str, str],
     errors: list[str],
@@ -306,7 +281,11 @@ def test_invalid_payment_details_show_errors_and_block_payment_check(
 @allure.title("주문 확정을 두 번 눌러도 주문은 한 건만 생김")
 @known_bug("BUG-011")
 def test_double_click_on_confirm_creates_single_order(
-    api: ApiClient, signed_in_page: Page, token: str, open_payment: Callable[[], CheckoutPage]
+    api: ApiClient,
+    signed_in_page: Page,
+    token: str,
+    open_payment: Callable[..., CheckoutPage],
+    products_to_order: list[ProductListItem],
 ) -> None:
     def invoice_count() -> int:
         res = api.get("/invoices", headers=bearer(token))
@@ -320,7 +299,7 @@ def test_double_click_on_confirm_creates_single_order(
             orders.append(request)
 
     with precondition():
-        checkout = open_payment()
+        checkout = open_payment(products_to_order[0])
         checkout.choose_payment("cash-on-delivery")
         checkout.check_payment()
         expect(checkout.payment_submit).to_have_text("Confirm")
@@ -340,7 +319,7 @@ def test_double_click_on_confirm_creates_single_order(
 
 @allure.title("결제 수단을 바꾸면 결제를 다시 확인해야 함")
 @known_bug("BUG-012")
-def test_changing_payment_method_requires_new_payment_check(open_payment: Callable[[], CheckoutPage]) -> None:
+def test_changing_payment_method_requires_new_payment_check(open_payment: Callable[..., CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
         checkout.choose_payment("cash-on-delivery")
@@ -354,7 +333,7 @@ def test_changing_payment_method_requires_new_payment_check(open_payment: Callab
 
 @allure.title("카드 소유자 이름이 거부되면 이유를 안내함")
 @known_bug("BUG-013")
-def test_rejected_card_holder_name_shows_reason(open_payment: Callable[[], CheckoutPage]) -> None:
+def test_rejected_card_holder_name_shows_reason(open_payment: Callable[..., CheckoutPage]) -> None:
     with precondition():
         checkout = open_payment()
         checkout.choose_payment("credit-card")

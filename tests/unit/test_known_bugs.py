@@ -68,3 +68,29 @@ def test_summary_separates_fixed_bugs_from_failures_and_hides_messages() -> None
     assert "- `tests/test_a.py::test_b` (BUG-002)" in fixed
     assert "qa@example.com" not in summary
     assert "이번 실행에서 확인하지 않은 알려진 결함: BUG-001" in summary
+
+
+@allure.title("요약에서 사이트 장애로 보이는 실패를 구분함 [{param_id}]")
+@pytest.mark.parametrize(
+    ("message", "is_site_error"),
+    [
+        pytest.param("TimeoutError: APIRequestContext.fetch: Timeout 30000ms exceeded.", True, id="api-timeout"),
+        pytest.param("Error: Page.goto: net::ERR_CONNECTION_RESET at https://example.com/", True, id="page-connection"),
+        pytest.param(
+            'RuntimeError: 테스트 계정 생성 실패: 500 {"message":"Something went wrong"}', True, id="setup-500"
+        ),
+        pytest.param(
+            "assert 500 == 404\n + where 500 = <APIResponse url='/brands/x' status=500 ...>", True, id="status-500"
+        ),
+        pytest.param(
+            "assert 200 == 404\n + where 200 = <APIResponse url='/brands/x' status=200 ...>", False, id="status-200"
+        ),
+        pytest.param("TimeoutError: Locator.click: Timeout 30000ms exceeded.", False, id="element-timeout"),
+        pytest.param("Expected: $500.00\nActual: $502.10", False, id="amount"),
+    ],
+)
+def test_summary_separates_site_errors_from_other_failures(message: str, is_site_error: bool) -> None:
+    summary = build_summary({"failed": [report("test_a", longrepr=message)]}, BUGS)
+
+    assert ("### 사이트가 응답하지 않거나 5xx를 돌려준 실패" in summary) == is_site_error
+    assert ("### 실패" in summary) != is_site_error
