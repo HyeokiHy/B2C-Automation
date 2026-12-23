@@ -15,7 +15,7 @@ from toolshop.carts import create_cart
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
 from toolshop.invoices import find_billing_address
 from toolshop.masking import mask_exception
-from toolshop.products import ProductPage, get_page, is_in_stock
+from toolshop.products import SINGLE_ITEM_PRODUCT, ProductPage, get_page, is_in_stock
 from toolshop.schemas import ProductListItem
 from toolshop.users import Account, AdminClient, AdminError, register
 
@@ -105,8 +105,12 @@ def user(create_user: Callable[[], Account]) -> Account:
 
 @pytest.fixture
 def products(api: ApiClient) -> list[ProductListItem]:
-    """바로 살 수 있는 상품 3개 (품절과 대여 상품 제외)."""
-    listed = (p for p in get_page(api, "/products", ProductPage).data if p.in_stock and not p.is_rental)
+    """바로 살 수 있는 상품 3개 (품절, 대여 상품, 한 개만 담을 수 있는 상품 제외)."""
+    listed = (
+        p
+        for p in get_page(api, "/products", ProductPage).data
+        if p.in_stock and not p.is_rental and p.name != SINGLE_ITEM_PRODUCT
+    )
     # 목록에는 이미 품절된 상품이 남아 있을 수 있어 상세의 재고도 확인한다.
     available = list(islice((p for p in listed if is_in_stock(api, p.id)), 3))
     assert len(available) == 3, "테스트에 쓸 상품이 부족함"
