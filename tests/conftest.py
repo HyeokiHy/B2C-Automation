@@ -158,11 +158,14 @@ def products_to_order(api: ApiClient) -> list[ProductListItem]:
 
 
 def find_products(api: ApiClient, page: int) -> list[ProductListItem]:
-    """바로 살 수 있는 상품 3개 (품절, 대여 상품, 한 개만 담을 수 있는 상품 제외)."""
+    """바로 살 수 있고 정가로 계산되는 상품 3개.
+
+    품절, 대여 상품, 한 개만 담을 수 있는 상품, 할인이 적용될 수 있는 친환경 상품은 뺀다.
+    """
     listed = (
         p
         for p in get_page(api, "/products", ProductPage, page=page).data
-        if p.in_stock and not p.is_rental and p.name != SINGLE_ITEM_PRODUCT
+        if p.in_stock and not p.is_rental and not p.is_eco_friendly and p.name != SINGLE_ITEM_PRODUCT
     )
     # 목록에는 이미 품절된 상품이 남아 있을 수 있어 상세의 재고도 확인한다.
     available = list(islice((p for p in listed if is_in_stock(api, p.id)), 3))

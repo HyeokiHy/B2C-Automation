@@ -160,7 +160,8 @@ def test_selecting_product_opens_its_detail_page(page: Page, home: HomePage, cat
 
     detail = ProductDetailPage(page)
     expect(page).to_have_url(f"/product/{product.id}")
-    expect(detail.name).to_have_text(product.name)
+    # 친환경 상품은 이름 옆에 ECO 표시가 붙는다.
+    expect(detail.name).to_have_text(f"{product.name} ECO" if product.is_eco_friendly else product.name)
     expect(detail.price).to_have_text(f"{product.price:.2f}")
     expect(detail.category).to_have_text(product.category.name)
     expect(detail.brand).to_have_text(product.brand.name)

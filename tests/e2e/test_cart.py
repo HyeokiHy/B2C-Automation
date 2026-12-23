@@ -4,7 +4,7 @@
 """
 
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import allure
 import pytest
@@ -162,6 +162,35 @@ def test_removing_products_updates_total_until_cart_is_empty(
     expect(cart.empty_message).to_be_visible()
     expect(cart.names).to_have_count(0)
     expect(Header(page).cart_quantity).to_have_count(0)
+
+
+@allure.title("친환경 상품이 절반을 넘으면 5% 할인되고, 절반이면 할인되지 않음")
+def test_eco_discount_applies_only_when_more_than_half_are_eco_friendly(
+    page: Page, api: ApiClient, products: list[ProductListItem]
+) -> None:
+    listed = (p for p in get_all(api, "/products", ProductPage) if p.in_stock and p.is_eco_friendly and not p.is_rental)
+    eco = next((p for p in listed if is_in_stock(api, p.id)), None)
+    assert eco, "살 수 있는 친환경 상품이 없음"
+    regular = products[0]
+    price = Decimal(str(eco.price))
+    discounted = (price * Decimal("0.95")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    detail, header, cart = ProductDetailPage(page), Header(page), CartPage(page)
+
+    with allure.step("친환경 상품만 담음"):
+        detail.open(eco.id)
+        detail.add_to_cart()
+        expect(header.cart_quantity).to_have_text("1")
+        header.open_cart()
+        expect(cart.eco_discount).to_be_visible()
+        expect(cart.total).to_have_text(f"${discounted:,.2f}")
+
+    with allure.step("일반 상품을 같은 수만큼 담음"):
+        detail.open(regular.id)
+        detail.add_to_cart()
+        expect(header.cart_quantity).to_have_text("2")
+        header.open_cart()
+        expect(cart.total).to_have_text(amount((eco, 1), (regular, 1)))
+        expect(cart.eco_discount).to_have_count(0)
 
 
 @allure.title("로그인해도 담아 둔 상품이 유지됨")
