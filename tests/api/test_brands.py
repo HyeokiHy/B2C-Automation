@@ -15,14 +15,16 @@ def get_brands(api: ApiClient) -> list[Brand]:
     return [Brand.model_validate(item) for item in res.json()]
 
 
-def test_브랜드_목록이_중복_없이_반환됨(api: ApiClient) -> None:
+@allure.title("브랜드 목록이 중복 없이 반환됨")
+def test_brand_list_has_no_duplicates(api: ApiClient) -> None:
     brands = get_brands(api)
 
     assert brands
     assert len({b.id for b in brands}) == len(brands)
 
 
-def test_브랜드_상세의_값이_목록의_값과_일치함(api: ApiClient) -> None:
+@allure.title("브랜드 상세의 값이 목록의 값과 일치함")
+def test_brand_detail_matches_list(api: ApiClient) -> None:
     listed = get_brands(api)[0]
 
     res = api.get(f"/brands/{listed.id}")
@@ -31,7 +33,8 @@ def test_브랜드_상세의_값이_목록의_값과_일치함(api: ApiClient) -
     assert Brand.model_validate(res.json()) == listed
 
 
-def test_없는_브랜드_id는_404와_오류_메시지를_반환함(api: ApiClient) -> None:
+@allure.title("없는 브랜드 id는 404와 오류 메시지를 반환함")
+def test_unknown_brand_id_returns_404(api: ApiClient) -> None:
     res = api.get("/brands/does-not-exist")
 
     assert res.status == 404

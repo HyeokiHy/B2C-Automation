@@ -37,7 +37,8 @@ def profile(signed_in_page: Page, signed_in_account: Account) -> ProfilePage:
     return profile
 
 
-def test_프로필을_저장하면_새로고침해도_유지되고_메뉴의_이름도_바뀜(
+@allure.title("프로필을 저장하면 새로고침해도 유지되고 메뉴의 이름도 바뀜")
+def test_saved_profile_persists_and_updates_menu_name(
     signed_in_page: Page, profile: ProfilePage, signed_in_account: Account
 ) -> None:
     profile.update(first_name="길동", last_name="홍", **ADDRESS)
@@ -51,7 +52,8 @@ def test_프로필을_저장하면_새로고침해도_유지되고_메뉴의_이
     expect(Header(signed_in_page).user_menu).to_have_text("길동 홍")
 
 
-def test_필수_항목이_비어_있으면_안내를_표시하고_저장하지_않음(signed_in_page: Page, profile: ProfilePage) -> None:
+@allure.title("필수 항목이 비어 있으면 안내를 표시하고 저장하지 않음")
+def test_empty_required_field_shows_error_and_is_not_saved(signed_in_page: Page, profile: ProfilePage) -> None:
     save_requests: list[Request] = []
     signed_in_page.on("request", lambda r: save_requests.append(r) if r.method == "PUT" else None)
 
@@ -63,7 +65,8 @@ def test_필수_항목이_비어_있으면_안내를_표시하고_저장하지_�
     assert save_requests == []
 
 
-def test_비밀번호를_바꾸면_로그아웃되고_새_비밀번호로만_로그인됨(
+@allure.title("비밀번호를 바꾸면 로그아웃되고 새 비밀번호로만 로그인됨")
+def test_password_change_signs_out_and_only_new_password_works(
     signed_in_page: Page, profile: ProfilePage, signed_in_account: Account
 ) -> None:
     new_password = generate_password()
@@ -80,8 +83,9 @@ def test_비밀번호를_바꾸면_로그아웃되고_새_비밀번호로만_로
     expect(signed_in_page).to_have_url("/account")
 
 
+@allure.title("비밀번호 변경이 거부되면 이유를 안내하고 기존 비밀번호가 유지됨 [{param_id}]")
 @pytest.mark.parametrize("case", ["wrong-current", "same", "mismatch"])
-def test_비밀번호_변경이_거부되면_이유를_안내하고_기존_비밀번호가_유지됨(
+def test_rejected_password_change_shows_reason_and_keeps_old_password(
     api: ApiClient, profile: ProfilePage, signed_in_account: Account, case: str
 ) -> None:
     current, new = signed_in_account.password, generate_password()
@@ -100,9 +104,8 @@ def test_비밀번호_변경이_거부되면_이유를_안내하고_기존_비�
     get_token(api, signed_in_account)  # 기존 비밀번호로 로그인하지 못하면 실패한다
 
 
-def test_즐겨찾기에_추가한_상품이_목록에_나오고_삭제하면_없어짐(
-    signed_in_page: Page, products: list[ProductListItem]
-) -> None:
+@allure.title("즐겨찾기에 추가한 상품이 목록에 나오고 삭제하면 없어짐")
+def test_favorite_can_be_added_and_removed(signed_in_page: Page, products: list[ProductListItem]) -> None:
     product_page = ProductPage(signed_in_page)
     for product in products[:2]:
         product_page.open(product.id)
@@ -137,9 +140,8 @@ def expire_login(page: Page, token: str) -> None:
         page.evaluate("token => localStorage.setItem('auth-token', token)", f"{header}.{expired}.{signature}")
 
 
-def test_로그인이_만료된_뒤_내_계정_화면을_열면_로그인_화면으로_이동함(
-    signed_in_page: Page, profile: ProfilePage, token: str
-) -> None:
+@allure.title("로그인이 만료된 뒤 내 계정 화면을 열면 로그인 화면으로 이동함")
+def test_expired_login_redirects_account_page_to_login(signed_in_page: Page, profile: ProfilePage, token: str) -> None:
     expire_login(signed_in_page, token)
 
     profile.open()
@@ -149,7 +151,8 @@ def test_로그인이_만료된_뒤_내_계정_화면을_열면_로그인_화면
     expect(Header(signed_in_page).user_menu).to_have_count(0)
 
 
-def test_화면을_열어_둔_사이_로그인이_만료되면_저장되지_않음(
+@allure.title("화면을 열어 둔 사이 로그인이 만료되면 저장되지 않음")
+def test_profile_is_not_saved_when_login_expires_while_page_is_open(
     api: ApiClient, signed_in_page: Page, profile: ProfilePage, signed_in_account: Account, token: str
 ) -> None:
     expire_login(signed_in_page, token)

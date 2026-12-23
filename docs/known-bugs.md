@@ -10,7 +10,7 @@
 - 실제: 201로 가입됨
 - 결함으로 본 근거: 공식 사양은 확인하지 못했습니다. 다만 이메일은 로그인과 연락에 쓰는 값이고,
   같은 API가 비밀번호 규칙과 이메일 중복은 확인하므로 형식 확인이 빠진 것으로 판단했습니다.
-- 테스트: `tests/api/test_register.py`의 `test_형식이_잘못된_이메일은_거부됨`
+- 테스트: `tests/api/test_register.py`의 `test_malformed_email_is_rejected`
 
 ## BUG-002 나눠 담으면 최대 수량 99를 넘길 수 있음
 
@@ -21,7 +21,7 @@
 - 다르게 볼 여지: 99가 한 번에 담는 양의 제한이라면 의도한 동작일 수 있습니다. 다만 합계를 바꾸는 수량 변경에도
   같은 제한이 있어, 합계의 제한으로 봤습니다.
 - 화면에서도 같습니다. 상품 상세 화면에서 나눠 담으면 장바구니 수량이 99를 넘습니다.
-- 테스트: `tests/api/test_carts.py`의 `test_나눠_담아도_최대_수량을_넘을_수_없음`
+- 테스트: `tests/api/test_carts.py`의 `test_adding_repeatedly_cannot_exceed_max_quantity`
 
 ## BUG-003 품절 상품이 장바구니에 담김
 
@@ -29,7 +29,7 @@
 - 기대: 4xx로 거부
 - 실제: 200으로 담기고, 그대로 주문하면 송장도 만들어짐
 - 결함으로 본 근거: 상품 상세 화면은 품절 상품에 "Out of stock"을 표시하고 담기 버튼을 비활성화합니다. API에는 이 제한이 없습니다.
-- 테스트: `tests/api/test_carts.py`의 `test_품절_상품은_담을_수_없음`
+- 테스트: `tests/api/test_carts.py`의 `test_out_of_stock_product_cannot_be_added`
 
 ## BUG-004 빈 장바구니로 주문하면 0원 송장이 만들어짐
 
@@ -37,7 +37,7 @@
 - 기대: 4xx로 거부
 - 실제: 201, `total`이 0인 송장이 만들어짐
 - 결함으로 본 근거: 공식 사양은 확인하지 못했습니다. 살 상품이 없는 주문은 성립하지 않는다고 판단했습니다.
-- 테스트: `tests/api/test_invoices.py`의 `test_빈_장바구니로는_주문할_수_없음`
+- 테스트: `tests/api/test_invoices.py`의 `test_empty_cart_cannot_be_ordered`
 
 ## BUG-005 거부된 주문이 금액 없는 송장을 남김
 
@@ -46,7 +46,7 @@
 - 실제: 404를 반환하지만 `total`과 `payment`가 `null`인 송장이 목록에 남음
 - 결함으로 본 근거: 실패라고 응답한 요청이 데이터를 남깁니다. 사용자의 송장 목록에도 그대로 보입니다.
 - 발견 경로: 이 요청만 보낸 테스트 계정이 주문한 계정처럼 삭제되지 않아(409) 확인했습니다.
-- 테스트: `tests/api/test_invoices.py`의 `test_거부된_주문은_송장을_남기지_않음`
+- 테스트: `tests/api/test_invoices.py`의 `test_rejected_order_leaves_no_invoice`
 
 ## BUG-006 다른 페이지에서 정렬하면 페이지 표시가 맞지 않음
 
@@ -54,7 +54,7 @@
 - 기대: 정렬된 첫 페이지가 나오고 페이지 표시도 1
 - 실제: 목록은 정렬된 첫 페이지인데 페이지 표시는 3에 머묾
 - 결함으로 본 근거: 같은 상황에서 필터를 선택하면 페이지 표시가 1로 돌아갑니다.
-- 테스트: `tests/e2e/test_product_list.py`의 `test_다른_페이지에서_정렬하면_페이지_표시도_1로_돌아감`
+- 테스트: `tests/e2e/test_product_list.py`의 `test_sorting_from_another_page_resets_page_indicator`
 
 ## BUG-007 정렬을 고른 뒤 검색하면 정렬이 적용되지 않음
 
@@ -64,7 +64,7 @@
 - 결함으로 본 근거: 화면에 표시된 조건과 결과가 다릅니다. 검색하면 필터 체크는 해제되지만 정렬 선택만 남습니다.
   검색을 초기화(X)할 때도 같은 문제가 있습니다.
 - 참고: 테스트는 "결과가 정렬됨"을 기대합니다. 정렬 선택을 해제하는 방식으로 고쳐지면 준비 단계에서 실패하므로 테스트를 바꿔야 합니다.
-- 테스트: `tests/e2e/test_product_list.py`의 `test_정렬을_고른_뒤_검색하면_검색_결과도_정렬됨`
+- 테스트: `tests/e2e/test_product_list.py`의 `test_search_after_sorting_keeps_sort_order`
 
 ## BUG-008 늦게 온 이전 응답이 검색 결과를 덮어씀
 
@@ -74,7 +74,7 @@
 - 결함으로 본 근거: 화면의 문구와 목록이 다릅니다. 네트워크가 느리면 실제 사용자도 겪을 수 있습니다.
 - 발견 경로: 첫 목록을 기다리지 않은 E2E 테스트가 가끔 실패해 원인을 확인했습니다.
   지금은 첫 목록 요청을 붙잡아 두었다가 검색 뒤에 보내는 방식으로 매번 재현합니다.
-- 테스트: `tests/e2e/test_product_list.py`의 `test_첫_목록이_늦게_도착해도_검색_결과가_유지됨`
+- 테스트: `tests/e2e/test_product_list.py`의 `test_late_initial_list_keeps_search_results`
 
 ## BUG-009 주문 응답의 금액이 반올림되지 않음
 
@@ -84,7 +84,7 @@
 - 결함으로 본 근거: 같은 송장의 금액이 응답마다 다릅니다. 실수로 계산한 값을 반올림하지 않고 보내는 것으로 보입니다.
 - 발견 경로: 상품이 품절되어 다른 상품으로 주문했을 때 CI에서 금액 비교가 실패했습니다. 상품과 수량에 따라 나타나므로,
   테스트에서는 오차가 생기는 수량을 찾아 주문합니다.
-- 테스트: `tests/api/test_invoices.py`의 `test_주문_응답의_금액이_조회한_송장의_금액과_같음`
+- 테스트: `tests/api/test_invoices.py`의 `test_order_response_total_matches_fetched_invoice`
 
 ## BUG-010 거부된 수량으로 상품 금액이 바뀜
 
@@ -92,7 +92,7 @@
 - 기대: 수량이 거부되면 상품 금액은 그대로 $24.02
 - 실제: "The quantity field must be an integer." 알림이 나오고 합계는 $24.02인데, 수량 칸은 2.5, 상품 금액은 $30.03으로 바뀜
 - 결함으로 본 근거: 상품이 하나뿐인데 상품 금액과 합계가 다릅니다. 상품 상세 화면은 2.5를 입력하면 2로 고칩니다.
-- 테스트: `tests/e2e/test_cart.py`의 `test_거부된_수량은_상품_금액에_반영되지_않음`
+- 테스트: `tests/e2e/test_cart.py`의 `test_rejected_quantity_does_not_change_line_price`
 
 ## BUG-011 주문 확정을 두 번 누르면 주문이 두 건 생김
 
@@ -101,7 +101,7 @@
 - 실제: 같은 장바구니로 `POST /invoices`가 두 번 나가 주문 번호가 다른 주문이 두 건 생김. 화면에는 한 건만 안내함
 - 결함으로 본 근거: 사용자가 모르는 사이 두 번 주문됩니다. 첫 요청이 처리되는 동안 버튼이 계속 눌리고, API도 같은 장바구니의
   두 번째 주문을 막지 않습니다. 0.15초 간격으로 따로 눌러도 재현됐습니다.
-- 테스트: `tests/e2e/test_checkout.py`의 `test_주문_확정을_두_번_눌러도_주문은_한_건만_생김`
+- 테스트: `tests/e2e/test_checkout.py`의 `test_double_click_on_confirm_creates_single_order`
 
 ## BUG-012 결제 수단을 바꿔도 결제 확인 결과가 남음
 
@@ -110,7 +110,7 @@
 - 실제: `Payment was successful`과 `Confirm`이 그대로 남음. 카드 정보를 새로 입력하고 누르면 결제를 확인하지 않고 주문됨
 - 결함으로 본 근거: 확인하지 않은 결제 수단으로 주문됩니다. 카드 정보를 비운 채 `Confirm`을 누르면 서버가 500을 돌려주고,
   화면에는 `Payment was successful`만 남아 주문이 실패한 것을 알 수 없습니다.
-- 테스트: `tests/e2e/test_checkout.py`의 `test_결제_수단을_바꾸면_결제를_다시_확인해야_함`
+- 테스트: `tests/e2e/test_checkout.py`의 `test_changing_payment_method_requires_new_payment_check`
 
 ## BUG-013 카드 소유자 이름의 오류 안내가 비어 있음
 
@@ -119,7 +119,7 @@
 - 실제: 글자가 없는 빨간 상자만 나오고 결제 확인 버튼이 비활성화됨. 한글 이름과 숫자가 든 이름도 같음
 - 결함으로 본 근거: 카드 번호, 유효 기간, CVV는 형식이 잘못되면 이유를 안내합니다. 어떤 이름을 허용해야 하는지는
   사양을 확인하지 못해 판단하지 않았습니다. 다만 같은 화면의 계좌 이체는 예금주 이름에 작은따옴표를 허용합니다.
-- 테스트: `tests/e2e/test_checkout.py`의 `test_카드_소유자_이름이_거부되면_이유를_안내함`
+- 테스트: `tests/e2e/test_checkout.py`의 `test_rejected_card_holder_name_shows_reason`
 
 ## BUG-014 늦게 온 프로필이 입력한 주소를 덮어씀
 
@@ -129,7 +129,7 @@
 - 결함으로 본 근거: 사용자가 입력한 값이 사라집니다. 네트워크가 느리면 실제 사용자도 겪을 수 있습니다.
 - 발견 경로: 로그인하고 바로 주소를 입력한 E2E 테스트가 실패해 원인을 확인했습니다. 지금은 프로필 응답을 붙잡아 두었다가
   주소를 입력한 뒤에 보내는 방식으로 재현합니다. 나머지 테스트는 프로필이 도착한 뒤에 입력합니다.
-- 테스트: `tests/e2e/test_checkout.py`의 `test_프로필이_늦게_도착해도_입력한_주소가_유지됨`
+- 테스트: `tests/e2e/test_checkout.py`의 `test_late_profile_response_keeps_entered_address`
 
 ## BUG-015 저장한 주소가 우편번호 조회 결과로 바뀜
 
@@ -139,4 +139,4 @@
 - 결함으로 본 근거: 사용자가 저장한 값이 조작 없이 바뀌고, 알아채지 못하면 다른 주소로 주문됩니다. 저장한 주소를 채우는 것도
   우편번호를 입력한 것으로 처리해 조회하는 것으로 보입니다.
 - 발견 경로: 저장한 주소가 보이면 통과하던 E2E 테스트가 가끔 실패해 원인을 확인했습니다. 지금은 조회가 끝날 시간을 기다린 뒤 확인합니다.
-- 테스트: `tests/e2e/test_checkout.py`의 `test_저장한_주소가_우편번호_조회_결과와_달라도_유지됨`
+- 테스트: `tests/e2e/test_checkout.py`의 `test_saved_address_is_kept_when_it_differs_from_postcode_lookup`

@@ -15,16 +15,16 @@ pytestmark = [pytest.mark.api, allure.feature("장바구니")]
 MAX_QUANTITY = 99
 
 
-def test_새_장바구니는_비어_있음(api: ApiClient, cart_id: str) -> None:
+@allure.title("새 장바구니는 비어 있음")
+def test_new_cart_is_empty(api: ApiClient, cart_id: str) -> None:
     cart = get_cart(api, cart_id)
 
     assert cart.id == cart_id
     assert cart.cart_items == []
 
 
-def test_상품을_담으면_상품_정보와_수량이_장바구니에_표시됨(
-    api: ApiClient, cart_id: str, products: list[ProductListItem]
-) -> None:
+@allure.title("상품을 담으면 상품 정보와 수량이 장바구니에 표시됨")
+def test_added_product_appears_in_cart(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
     product = products[0]
 
     res = add_item(api, cart_id, product.id, 2)
@@ -39,9 +39,8 @@ def test_상품을_담으면_상품_정보와_수량이_장바구니에_표시�
     assert item.product.model_dump(exclude={"in_stock"}) == product.model_dump(exclude=not_compared)
 
 
-def test_같은_상품을_다시_담으면_수량이_더해지고_다른_상품은_따로_담김(
-    api: ApiClient, cart_id: str, products: list[ProductListItem]
-) -> None:
+@allure.title("같은 상품을 다시 담으면 수량이 더해지고 다른 상품은 따로 담김")
+def test_adding_same_product_increases_quantity(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
     first, second = products[:2]
     for product, quantity in [(first, 2), (first, 3), (second, 1)]:
         assert add_item(api, cart_id, product.id, quantity).status == 200
@@ -49,8 +48,9 @@ def test_같은_상품을_다시_담으면_수량이_더해지고_다른_상품�
     assert quantities(api, cart_id) == {first.id: 5, second.id: 1}
 
 
+@allure.title("수량을 변경하면 더해지지 않고 그 값으로 바뀜 [{param_id}]")
 @pytest.mark.parametrize("quantity", [1, MAX_QUANTITY])
-def test_수량을_변경하면_더해지지_않고_그_값으로_바뀜(
+def test_updating_quantity_replaces_value(
     api: ApiClient, cart_id: str, products: list[ProductListItem], quantity: int
 ) -> None:
     product = products[0]
@@ -71,9 +71,10 @@ INVALID_QUANTITIES = [
 ]
 
 
+@allure.title("잘못된 수량은 거부되고 장바구니는 그대로임 [{param_id}]")
 @pytest.mark.parametrize("request_quantity", [add_item, set_quantity], ids=["add", "change"])
 @pytest.mark.parametrize(("quantity", "message"), INVALID_QUANTITIES)
-def test_잘못된_수량은_거부되고_장바구니는_그대로임(
+def test_invalid_quantity_is_rejected_and_cart_is_unchanged(
     api: ApiClient,
     cart_id: str,
     products: list[ProductListItem],
@@ -91,8 +92,11 @@ def test_잘못된_수량은_거부되고_장바구니는_그대로임(
     assert quantities(api, cart_id) == {product.id: 2}
 
 
+@allure.title("나눠 담아도 최대 수량을 넘을 수 없음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-002: 나눠 담으면 최대 수량 99를 넘길 수 있음")
-def test_나눠_담아도_최대_수량을_넘을_수_없음(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
+def test_adding_repeatedly_cannot_exceed_max_quantity(
+    api: ApiClient, cart_id: str, products: list[ProductListItem]
+) -> None:
     product = products[0]
     for _ in range(2):
         res = add_item(api, cart_id, product.id, 60)
@@ -102,8 +106,9 @@ def test_나눠_담아도_최대_수량을_넘을_수_없음(api: ApiClient, car
     assert quantities(api, cart_id)[product.id] <= MAX_QUANTITY
 
 
+@allure.title("품절 상품은 담을 수 없음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-003: 품절 상품이 장바구니에 담김")
-def test_품절_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> None:
+def test_out_of_stock_product_cannot_be_added(api: ApiClient, cart_id: str) -> None:
     out_of_stock = None
     page_number, last_page = 1, 1
     while out_of_stock is None and page_number <= last_page:
@@ -121,7 +126,8 @@ def test_품절_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> Non
     assert 400 <= res.status < 500
 
 
-def test_없는_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> None:
+@allure.title("없는 상품은 담을 수 없음")
+def test_unknown_product_cannot_be_added(api: ApiClient, cart_id: str) -> None:
     res = add_item(api, cart_id, "does-not-exist", 1)
 
     assert res.status == 422
@@ -129,7 +135,8 @@ def test_없는_상품은_담을_수_없음(api: ApiClient, cart_id: str) -> Non
     assert errors == {"product_id": ["The selected product id is invalid."]}
 
 
-def test_상품을_빼면_그_상품만_없어짐(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
+@allure.title("상품을 빼면 그 상품만 없어짐")
+def test_removing_product_keeps_other_products(api: ApiClient, cart_id: str, products: list[ProductListItem]) -> None:
     removed, kept = products[:2]
     add_item(api, cart_id, removed.id, 1)
     add_item(api, cart_id, kept.id, 2)
@@ -139,7 +146,8 @@ def test_상품을_빼면_그_상품만_없어짐(api: ApiClient, cart_id: str, 
     assert quantities(api, cart_id) == {kept.id: 2}
 
 
-def test_장바구니를_삭제하면_조회할_수_없음(api: ApiClient, cart_id: str) -> None:
+@allure.title("장바구니를 삭제하면 조회할 수 없음")
+def test_deleted_cart_cannot_be_fetched(api: ApiClient, cart_id: str) -> None:
     assert api.delete(f"/carts/{cart_id}").status == 204
 
     res = api.get(f"/carts/{cart_id}")

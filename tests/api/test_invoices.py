@@ -55,7 +55,8 @@ def order(
     )
 
 
-def test_주문하면_금액과_주소가_맞는_송장이_만들어져_목록과_상세에서_조회됨(
+@allure.title("주문하면 금액과 주소가 맞는 송장이 만들어져 목록과 상세에서 조회됨")
+def test_order_creates_invoice_with_correct_amount_and_address(
     api: ApiClient, customer: Account, billing: dict[str, str], order: Order
 ) -> None:
     created = order.invoice
@@ -82,7 +83,8 @@ def test_주문하면_금액과_주소가_맞는_송장이_만들어져_목록�
         assert {line.product_id: (line.quantity, line.unit_price) for line in invoice.invoicelines} == order.lines
 
 
-def test_다른_사용자의_송장은_조회할_수_없음(api: ApiClient, order: Order, user: Account) -> None:
+@allure.title("다른 사용자의 송장은 조회할 수 없음")
+def test_other_users_invoice_is_not_accessible(api: ApiClient, order: Order, user: Account) -> None:
     headers = bearer(get_token(api, user))
 
     res = api.get(f"/invoices/{order.invoice.id}", headers=headers)
@@ -93,15 +95,17 @@ def test_다른_사용자의_송장은_조회할_수_없음(api: ApiClient, orde
     assert Page[InvoiceListItem].model_validate(api.get("/invoices", headers=headers).json()).total == 0
 
 
+@allure.title("로그인하지 않으면 송장을 조회하거나 만들 수 없음 [{param_id}]")
 @pytest.mark.parametrize("method", ["GET", "POST"])
-def test_로그인하지_않으면_송장을_조회하거나_만들_수_없음(api: ApiClient, method: str) -> None:
+def test_invoices_require_login(api: ApiClient, method: str) -> None:
     res = api.fetch(method, "/invoices")
 
     assert res.status == 401
     assert ErrorResponse.model_validate(res.json()).message == "Unauthorized"
 
 
-def test_필수_항목이_없으면_주문이_거부되고_항목별_오류를_반환함(api: ApiClient, user: Account) -> None:
+@allure.title("필수 항목이 없으면 주문이 거부되고 항목별 오류를 반환함")
+def test_missing_required_fields_return_error_per_field(api: ApiClient, user: Account) -> None:
     res = api.post("/invoices", headers=bearer(get_token(api, user)), data={})
 
     assert res.status == 422
@@ -115,7 +119,8 @@ def test_필수_항목이_없으면_주문이_거부되고_항목별_오류를_�
     }
 
 
-def test_지원하지_않는_결제_수단은_거부됨(
+@allure.title("지원하지 않는 결제 수단은 거부됨")
+def test_unsupported_payment_method_is_rejected(
     api: ApiClient, user: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> None:
     add_item(api, cart_id, products[0].id, 1)
@@ -126,15 +131,17 @@ def test_지원하지_않는_결제_수단은_거부됨(
     assert res.json() == {"payment_method": ["The selected payment method is invalid."]}
 
 
-def test_없는_장바구니로는_주문할_수_없음(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
+@allure.title("없는 장바구니로는 주문할 수 없음")
+def test_unknown_cart_cannot_be_ordered(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
     res = place_order(api, get_token(api, customer), "does-not-exist", billing)
 
     assert res.status == 404
     assert ErrorResponse.model_validate(res.json()).message == "Requested item not found"
 
 
+@allure.title("거부된 주문은 송장을 남기지 않음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-005: 거부된 주문이 금액 없는 송장을 남김")
-def test_거부된_주문은_송장을_남기지_않음(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
+def test_rejected_order_leaves_no_invoice(api: ApiClient, customer: Account, billing: dict[str, str]) -> None:
     token = get_token(api, customer)
 
     def invoice_count() -> int:
@@ -151,10 +158,9 @@ def test_거부된_주문은_송장을_남기지_않음(api: ApiClient, customer
     assert invoice_count() == before
 
 
+@allure.title("빈 장바구니로는 주문할 수 없음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-004: 빈 장바구니로 주문하면 0원 송장이 만들어짐")
-def test_빈_장바구니로는_주문할_수_없음(
-    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str
-) -> None:
+def test_empty_cart_cannot_be_ordered(api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str) -> None:
     res = place_order(api, get_token(api, customer), cart_id, billing)
 
     if res.status >= 500:
@@ -162,8 +168,9 @@ def test_빈_장바구니로는_주문할_수_없음(
     assert 400 <= res.status < 500
 
 
+@allure.title("주문 응답의 금액이 조회한 송장의 금액과 같음")
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="BUG-009: 주문 응답의 금액이 반올림되지 않음")
-def test_주문_응답의_금액이_조회한_송장의_금액과_같음(
+def test_order_response_total_matches_fetched_invoice(
     api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
 ) -> None:
     # 실수 계산의 오차는 특정 수량에서만 드러난다. 주문하면 재고가 줄어들므로 오차가 생기는 가장 적은 수량을 쓴다.

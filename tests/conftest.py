@@ -6,7 +6,6 @@ from collections.abc import Callable, Generator, Iterator
 from itertools import islice
 from pathlib import Path
 
-import allure
 import pytest
 from playwright.sync_api import Playwright
 
@@ -28,12 +27,15 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         Path(results_dir, "environment.properties").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def pytest_runtest_call(item: pytest.Item) -> None:
-    """함수 이름을 읽기 쉬운 제목으로 바꾼다. 예: test_새_장바구니는_비어_있음 → 새 장바구니는 비어 있음
-
-    fixture에서 붙이면 준비 단계가 끝날 때 allure-pytest가 원래 이름으로 덮어쓰므로, 테스트 실행 직전에 붙인다.
-    """
-    allure.dynamic.title(item.name.removeprefix("test_").replace("_", " "))
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """함수 이름은 영어, 리포트의 제목은 한국어로 쓴다. 제목(@allure.title)을 빠뜨린 테스트가 있으면 실행하지 않는다."""
+    untitled = [
+        item.nodeid
+        for item in items
+        if isinstance(item, pytest.Function) and not hasattr(item.function, "__allure_display_name__")
+    ]
+    if untitled:
+        raise pytest.UsageError("@allure.title이 없는 테스트: " + ", ".join(untitled))
 
 
 @pytest.hookimpl(tryfirst=True, wrapper=True)
