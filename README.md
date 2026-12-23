@@ -58,6 +58,7 @@ python -m scripts.scheduled_e2e uninstall              # 해제
 ```
 
 결과는 `reports/`에 날짜별로 저장됩니다. Allure 리포트는 `report/index.html`, 요약은 `summary.md`입니다.
+리포트를 만들려면 Node.js가 필요합니다. Node.js를 나중에 설치했다면 `install`을 다시 실행해야 예약 실행에서도 찾을 수 있습니다.
 macOS가 백그라운드 작업의 접근을 막는 데스크탑, 문서, 다운로드 폴더에서는 등록할 수 없습니다.
 이유는 [설계 결정 0009](docs/decisions/0009-scheduled-e2e.md)에 있습니다.
 

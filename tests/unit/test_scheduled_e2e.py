@@ -10,6 +10,7 @@ import pytest
 from scripts.scheduled_e2e import (
     build_plist,
     in_protected_folder,
+    make_report,
     remove_old_reports,
     result_message,
     seconds_until_safe,
@@ -80,3 +81,30 @@ def test_protected_folders_are_detected() -> None:
 
     assert in_protected_folder(home / "Documents" / "b2c-automation", home)
     assert not in_protected_folder(home / "b2c-automation", home)
+
+
+@allure.title("Allure 리포트를 만들지 못하면 이유를 알리고 원본 결과를 남김 [{param_id}]")
+@pytest.mark.parametrize(
+    ("npx", "expected"),
+    [
+        pytest.param(None, "Node.js를 찾지 못해", id="no-node"),
+        pytest.param("#!/bin/sh\necho unsupported >&2\nexit 1\n", "allure.log 확인", id="command-fails"),
+        pytest.param("#!/bin/sh\nexit 0\n", "allure.log 확인", id="no-file-created"),
+    ],
+)
+def test_missing_report_is_explained(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, npx: str | None, expected: str
+) -> None:
+    commands, results = tmp_path / "bin", tmp_path / "allure-results"
+    commands.mkdir()
+    results.mkdir()
+    if npx:
+        (commands / "npx").write_text(npx)
+        (commands / "npx").chmod(0o755)
+    monkeypatch.setenv("PATH", str(commands))
+
+    problem = make_report(results, tmp_path / "report")
+
+    assert problem
+    assert expected in problem
+    assert results.is_dir()

@@ -113,23 +113,30 @@ def run() -> int:
     with log.open("w", encoding="utf-8") as file:
         exit_code = subprocess.run([*pytest, *options], cwd=ROOT, env=env, stdout=file, stderr=file).returncode
 
-    make_report(allure_results, result / "report")
+    message = result_message(exit_code, log.read_text(encoding="utf-8"))
+    if problem := make_report(allure_results, result / "report"):
+        message += f"\n{problem}"
     remove_old_reports(REPORTS, KEEP_REPORTS)
-    notify(result_message(exit_code, log.read_text(encoding="utf-8")))
+    notify(message)
     print(f"결과: {result}")
     return exit_code
 
 
-def make_report(allure_results: Path, output: Path) -> None:
+def make_report(allure_results: Path, output: Path) -> str | None:
+    """Allure 리포트를 만든다. 만들지 못하면 이유를 돌려주고, 나중에 만들 수 있게 원본 결과를 남긴다."""
     npx = shutil.which("npx")
     if npx is None:
-        print("Node.js가 없어 Allure 리포트를 만들지 않습니다.")
-        return
+        return "Node.js를 찾지 못해 Allure 리포트를 만들지 않았습니다"
     command = [npx, "--yes", ALLURE, "awesome", str(allure_results), "--single-file", "--group-by", "feature"]
     command += ["--report-name", "B2C Automation E2E", "-o", str(output)]
-    made = subprocess.run(command, cwd=ROOT, stdout=subprocess.DEVNULL, check=False).returncode == 0
-    if made:
-        shutil.rmtree(allure_results)  # 리포트에 모두 들어 있다
+    log = output.with_name("allure.log")
+    with log.open("w", encoding="utf-8") as file:
+        exit_code = subprocess.run(command, cwd=ROOT, stdout=file, stderr=file, check=False).returncode
+    if exit_code != 0 or not (output / "index.html").is_file():
+        return f"Allure 리포트를 만들지 못했습니다 ({log.name} 확인)"
+    log.unlink()
+    shutil.rmtree(allure_results)  # 리포트에 모두 들어 있다
+    return None
 
 
 def build_plist(hour: int, minute: int) -> dict[str, object]:
@@ -157,6 +164,9 @@ def install(hour: int, minute: int) -> int:
         print(f"macOS는 데스크탑, 문서, 다운로드 폴더에 백그라운드 작업이 접근하는 것을 막습니다.\n현재 위치: {ROOT}")
         print("레포를 홈 폴더 바로 아래처럼 다른 곳으로 옮긴 뒤 가상환경을 다시 만들고 등록해 주세요.")
         return 1
+    if shutil.which("npx") is None:
+        print("Node.js를 찾지 못했습니다. 테스트는 실행되지만 Allure 리포트는 만들지 않습니다.")
+        print("리포트도 보려면 Node.js를 설치한 뒤 이 명령을 다시 실행해 주세요.")
     REPORTS.mkdir(exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(build_plist(hour, minute)))
