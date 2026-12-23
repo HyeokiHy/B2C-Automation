@@ -3,7 +3,7 @@
 import re
 
 import allure
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, Request
 
 
 class CheckoutPage:
@@ -16,6 +16,23 @@ class CheckoutPage:
         self.payment_submit = page.get_by_test_id("finish")
         self.payment_success = page.get_by_test_id("payment-success-message")
         self.confirmation = page.locator("#order-confirmation")
+        self._profile_requests: list[Request] = []
+        page.on("request", self._record_profile_request)
+
+    def _record_profile_request(self, request: Request) -> None:
+        if request.url.endswith("/users/me") and request.method == "GET":
+            self._profile_requests.append(request)
+
+    def wait_for_profile(self) -> None:
+        """지금까지 나간 프로필 요청이 모두 끝날 때까지 기다린다. 주소를 입력하기 전에 부른다.
+
+        프로필이 늦게 도착하면 그 사이 입력한 주소를 덮어쓴다(BUG-014). 요청은 장바구니를 열 때 나가고,
+        로그인 상태가 화면에 반영되기 전에 넘어가면 주소 단계에서 한 번 더 나간다.
+        """
+        for request in self._profile_requests:
+            response = request.response()
+            if response:
+                response.finished()
 
     def field(self, name: str) -> Locator:
         """name은 화면의 data-test 값이다. 예: postal_code, credit_card_number"""

@@ -40,10 +40,10 @@ class Order:
 
 @pytest.fixture
 def order(
-    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
+    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products_to_order: list[ProductListItem]
 ) -> Order:
     """상품 2종을 담아 완료한 주문."""
-    bought = [(products[0], 2), (products[1], 1)]
+    bought = [(products_to_order[0], 2), (products_to_order[1], 1)]
     for product, quantity in bought:
         assert add_item(api, cart_id, product.id, quantity).status == 200
     res = place_order(api, get_token(api, customer), cart_id, billing)
@@ -172,11 +172,16 @@ def test_empty_cart_cannot_be_ordered(api: ApiClient, customer: Account, billing
 @allure.title("주문 응답의 금액이 조회한 송장의 금액과 같음")
 @known_bug("BUG-009")
 def test_order_response_total_matches_fetched_invoice(
-    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products: list[ProductListItem]
+    api: ApiClient, customer: Account, billing: dict[str, str], cart_id: str, products_to_order: list[ProductListItem]
 ) -> None:
     # 실수 계산의 오차는 특정 수량에서만 드러난다. 주문하면 재고가 줄어들므로 오차가 생기는 가장 적은 수량을 쓴다.
     quantity, product = min(
-        ((q, p) for p in products for q in range(2, 100) if Decimal(str(p.price * q)) != Decimal(str(p.price)) * q),
+        (
+            (q, p)
+            for p in products_to_order
+            for q in range(2, 100)
+            if Decimal(str(p.price * q)) != Decimal(str(p.price)) * q
+        ),
         key=lambda candidate: candidate[0],
     )
     token = get_token(api, customer)

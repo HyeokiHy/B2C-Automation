@@ -32,9 +32,9 @@ def test_order_appears_in_history_list_and_detail(
     token: str,
     billing: dict[str, str],
     cart_id: str,
-    products: list[ProductListItem],
+    products_to_order: list[ProductListItem],
 ) -> None:
-    bought = [(products[0], 2), (products[1], 1)]
+    bought = [(products_to_order[0], 2), (products_to_order[1], 1)]
     for product, quantity in bought:
         assert add_item(api, cart_id, product.id, quantity).status == 200
     res = place_order(api, token, cart_id, billing)

@@ -60,7 +60,7 @@ jobs:
         env:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-        run: pytest -m "not e2e" --alluredir=allure-results
+        run: pytest -n 4 -m "not e2e" --alluredir=allure-results
 
       # 테스트가 실패해도 리포트를 만든다. 서버 없이 열 수 있도록 HTML 파일 하나로 만든다.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
