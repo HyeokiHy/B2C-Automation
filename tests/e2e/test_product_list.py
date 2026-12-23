@@ -45,6 +45,7 @@ def prices(products: list[ProductListItem]) -> list[str]:
 
 
 @allure.title("첫 페이지에 상품의 이름과 가격이 표시됨")
+@pytest.mark.smoke
 def test_first_page_shows_product_names_and_prices(home: HomePage, catalog: list[ProductListItem]) -> None:
     first_page = catalog[:PER_PAGE]
 
@@ -123,6 +124,7 @@ def test_filter_on_sorted_list_keeps_sort_order(
 
 
 @allure.title("검색하면 이름에 검색어가 든 상품과 검색어가 표시됨")
+@pytest.mark.smoke
 def test_search_shows_matching_products_and_search_term(home: HomePage, catalog: list[ProductListItem]) -> None:
     expected = [p for p in catalog if "pliers" in p.name.lower().split()]
     assert expected, "비교할 상품이 없음"
@@ -153,6 +155,7 @@ def test_clearing_search_restores_initial_list(home: HomePage, catalog: list[Pro
 
 
 @allure.title("상품을 선택하면 상세 화면에 같은 상품이 표시됨")
+@pytest.mark.smoke
 def test_selecting_product_opens_its_detail_page(page: Page, home: HomePage, catalog: list[ProductListItem]) -> None:
     product = catalog[0]
 

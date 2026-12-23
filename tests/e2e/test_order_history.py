@@ -26,6 +26,7 @@ def signed_in_account(customer: Account) -> Account:
 
 
 @allure.title("주문한 내용이 주문 내역의 목록과 상세에 표시됨")
+@pytest.mark.smoke
 def test_order_appears_in_history_list_and_detail(
     api: ApiClient,
     signed_in_page: Page,

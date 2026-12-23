@@ -23,6 +23,7 @@ def login_page(page: Page) -> LoginPage:
 
 
 @allure.title("로그인하면 내 계정 화면으로 이동하고 메뉴에 이름이 표시됨")
+@pytest.mark.smoke
 def test_login_opens_account_page_and_shows_name_in_menu(page: Page, login_page: LoginPage, user: Account) -> None:
     login_page.login(user.email, user.password)
 
