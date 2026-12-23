@@ -5,6 +5,9 @@ from toolshop.schemas import Page, ProductBase, ProductDetail, ProductListItem
 
 ProductPage = Page[ProductListItem]
 
+# 장바구니에 한 개만 담을 수 있는 상품. 두 개 이상 담으면 400으로 거부된다.
+SINGLE_ITEM_PRODUCT = "Thor Hammer"
+
 
 def get_page[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **params: str | int) -> Page[T]:
     res = api.get(path, params=params)
