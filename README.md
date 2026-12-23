@@ -10,6 +10,8 @@ Toolshop의 개발사(Testsmith)와 관계없는 개인 학습 프로젝트입�
 
 ## 실행 방법
 
+Python 3.12 이상이 필요합니다.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -45,11 +47,27 @@ ruff format --check . # 포맷
 mypy                  # 타입 검사
 ```
 
+### E2E 정기 실행 (macOS)
+
+맥에서 하루 한 번 E2E를 자동으로 실행하고 결과를 알림으로 받습니다. 잠자기 때문에 놓친 실행은 맥이 깨어날 때 실행됩니다.
+
+```bash
+python -m scripts.scheduled_e2e install --time 10:20   # 등록 (다시 실행하면 시각 변경)
+python -m scripts.scheduled_e2e run                    # 지금 한 번 실행
+python -m scripts.scheduled_e2e uninstall              # 해제
+```
+
+결과는 `reports/`에 날짜별로 저장됩니다. Allure 리포트는 `report/index.html`, 요약은 `summary.md`입니다.
+리포트를 만들려면 Node.js가 필요합니다. Node.js를 나중에 설치했다면 `install`을 다시 실행해야 예약 실행에서도 찾을 수 있습니다.
+macOS가 백그라운드 작업의 접근을 막는 데스크탑, 문서, 다운로드 폴더에서는 등록할 수 없습니다.
+이유는 [설계 결정 0009](docs/decisions/0009-scheduled-e2e.md)에 있습니다.
+
 ## 폴더 구조
 
 ```
 toolshop/        테스트가 함께 쓰는 공통 코드 (설정, API client, 응답 스키마, 테스트 계정, 장바구니, 주문)
   pages/         화면별 Page Object
+scripts/         E2E 정기 실행
 tests/           테스트
   conftest.py    공통 fixture
   known_bugs.py  알려진 결함 표시 (목록은 docs/known-bugs.md)

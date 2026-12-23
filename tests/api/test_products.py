@@ -82,9 +82,12 @@ def test_unknown_product_id_returns_404(api: ApiClient) -> None:
 def test_brand_filter_returns_all_products_of_brand(api: ApiClient) -> None:
     res = api.get("/brands")
     assert res.status == 200, res.text()
-    brand = Brand.model_validate(res.json()[0])
-    expected = {p.id for p in get_all(api, "/products", ProductPage) if p.brand.id == brand.id}
-    assert expected, f"비교할 상품이 없음: {brand.name}"
+    products = get_all(api, "/products", ProductPage)
+    # 다른 사용자가 상품이 없는 브랜드를 추가할 수 있어, 상품이 있는 브랜드를 고른다.
+    brands = [Brand.model_validate(item) for item in res.json()]
+    brand = next((b for b in brands if any(p.brand.id == b.id for p in products)), None)
+    assert brand, "상품이 있는 브랜드가 없음"
+    expected = {p.id for p in products if p.brand.id == brand.id}
 
     filtered = get_all(api, "/products", ProductPage, by_brand=brand.id)
 

@@ -9,6 +9,7 @@ class CartPage:
         self._page = page
         self.names = page.get_by_test_id("product-title")
         self.line_prices = page.get_by_test_id("line-price")
+        self.eco_discount = page.get_by_test_id("cart-eco-discount")
         self.total = page.get_by_test_id("cart-total")
         self.empty_message = page.get_by_text("The cart is empty. Nothing to display.")
 

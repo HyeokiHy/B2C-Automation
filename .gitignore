@@ -18,6 +18,8 @@ venv/
 test-results/
 allure-results/
 allure-report/
+# E2E 정기 실행 결과
+reports/
 
 # 로그인 상태 파일 (토큰 포함)
 playwright/.auth/
