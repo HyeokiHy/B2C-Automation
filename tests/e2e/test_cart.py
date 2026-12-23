@@ -54,6 +54,7 @@ def cart_with(page: Page) -> Callable[..., CartPage]:
 
 
 @allure.title("상품을 담으면 알림이 나오고 장바구니에 수량과 금액이 표시됨")
+@pytest.mark.smoke
 def test_adding_product_shows_notification_and_updates_cart(page: Page, products: list[ProductListItem]) -> None:
     product = products[0]
     detail, header, cart = ProductDetailPage(page), Header(page), CartPage(page)

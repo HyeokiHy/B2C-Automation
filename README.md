@@ -24,13 +24,21 @@ pytest
 
 `pytest -n 4`로 4개씩 동시에 실행할 수 있습니다. 데모 데이터가 매시 정각에 초기화되므로 정각을 피해 실행합니다.
 
-일부만 실행할 때는 `pytest -m api`, `pytest -m e2e`를 씁니다. 브라우저를 보면서 실행하려면 `--headed`를 붙입니다.
+일부만 실행하기:
+
+| 명령 | 대상 | 걸리는 시간 |
+|---|---|---|
+| `pytest -n 4 -m smoke` | 상품을 찾아 주문하기까지의 핵심 흐름 7개 ([고른 기준](docs/decisions/0010-smoke-suite.md)) | 약 30초 |
+| `pytest -n 4 -m e2e` | 브라우저 테스트 전체 | 약 3분 |
+| `pytest -n 4 -m "not e2e"` | API 테스트와 단위 테스트 | 약 30초 |
+
+브라우저를 보면서 실행하려면 `--headed`를 붙입니다.
 실패한 테스트의 trace는 `test-results/`에 남고, `playwright show-trace <파일>`로 엽니다.
 
 테스트가 만든 계정은 관리자 계정으로 지웁니다. `ADMIN_EMAIL`과 `ADMIN_PASSWORD`를 비워 두어도 테스트는 실행되고,
 계정만 데모 데이터가 초기화될 때까지 남습니다. 주문한 계정은 관리자도 지울 수 없어 실행마다(병렬이면 프로세스마다) 1개가 남습니다.
 
-Allure 리포트 (Node.js 22 이상 필요):
+Allure 리포트 (Node.js 22.18 이상 필요):
 
 ```bash
 pytest --alluredir=allure-results --clean-alluredir

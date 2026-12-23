@@ -76,6 +76,7 @@ def open_payment(
 
 
 @allure.title("로그인하지 않고 담은 상품을 주문 과정에서 로그인해 주문할 수 있음")
+@pytest.mark.smoke
 def test_guest_cart_can_be_ordered_after_login_during_checkout(
     page: Page, products_to_order: list[ProductListItem], customer: Account, billing: dict[str, str]
 ) -> None:

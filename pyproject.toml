@@ -13,6 +13,7 @@ filterwarnings = [
 markers = [
     "api: API 테스트 (브라우저 없이 실행)",
     "e2e: 브라우저로 실제 화면을 확인하는 테스트",
+    "smoke: 상품을 찾아 주문하기까지의 핵심 흐름 (E2E 중 일부)",
 ]
 
 [tool.ruff]
