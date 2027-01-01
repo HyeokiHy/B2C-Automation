@@ -15,3 +15,4 @@
 | [0008](0008-parallel-and-retry.md) | 병렬로 실행하고 자동 재시도는 하지 않음 |
 | [0009](0009-scheduled-e2e.md) | E2E 정기 실행은 내 맥에서 |
 | [0010](0010-smoke-suite.md) | 핵심 흐름은 구매를 기준으로 7개만 |
+| [0011](0011-daily-api-and-public-report.md) | API 테스트는 CI에서 매일 실행하고 리포트를 공개 |

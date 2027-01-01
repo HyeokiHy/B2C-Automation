@@ -3,9 +3,10 @@
 [![Tests](https://github.com/HyeokiHy/B2C-Automation/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/HyeokiHy/B2C-Automation/actions/workflows/tests.yml)
 
 B2C 쇼핑몰 데모 사이트 [Toolshop](https://practicesoftwaretesting.com)의 화면과 API를 함께 검증하는 테스트 자동화 프로젝트입니다.
-상품을 찾아 주문하고 주문 내역을 확인하기까지의 흐름을 테스트하며, 지금까지 **결함 15건**을 찾아 테스트로 재현했습니다.
+상품을 찾아 주문하고 주문 내역을 확인하기까지의 흐름을 테스트하며, 지금까지 **결함 16건**을 찾아 테스트로 재현했습니다.
 
-- **테스트:** E2E 62개, API 67개, 공통 코드의 단위 테스트 37개
+- **테스트:** E2E 62개, API 69개, 공통 코드의 단위 테스트 37개
+- **최신 결과:** [API 테스트 리포트](https://hyeokihy.github.io/B2C-Automation/) (매일 갱신)
 - **기술 스택:** Python 3.12, pytest, Playwright, pydantic, Allure, GitHub Actions
 
 Toolshop의 개발사(Testsmith)와 관계없는 개인 학습 프로젝트입니다. 공개된 데모 사이트에 요청을 보내며, Toolshop의 소스 코드는 포함하지 않습니다.
@@ -85,12 +86,13 @@ Allure 리포트, 실패 원인 확인, 맥에서 하루 한 번 자동 실행�
 
 ## CI
 
-GitHub Actions에서 main push와 PR마다 정적 검사 → API·단위 테스트 순서로 실행합니다.
+GitHub Actions에서 main push와 PR마다, 그리고 하루 한 번 정적 검사 → API·단위 테스트 순서로 실행합니다.
 정적 검사가 실패하면 외부 데모 사이트로 테스트 요청을 보내지 않습니다.
 데모 데이터가 초기화되는 정각에 걸치면 테스트 시작을 최대 8분 미룹니다.
 실행 화면의 Summary에서 결과와 재현된 결함 목록을 볼 수 있습니다.
 실패한 테스트는 자동으로 재시도하지 않습니다. 기준은 [설계 결정 0008](docs/decisions/0008-parallel-and-retry.md)에 있습니다.
-Allure 리포트는 실행 화면의 Artifacts에서 `allure-report`로 내려받을 수 있습니다 (14일 보관).
+main의 최신 Allure 리포트는 [GitHub Pages](https://hyeokihy.github.io/B2C-Automation/)에서 바로 볼 수 있습니다([설계 결정 0011](docs/decisions/0011-daily-api-and-public-report.md)).
+PR의 리포트는 실행 화면의 Artifacts에서 `allure-report`로 내려받습니다 (14일 보관).
 
 **E2E 테스트는 CI에서 실행하지 않습니다.** 대상 사이트가 GitHub Actions의 접속을 봇 확인으로 막기 때문입니다.
 PR을 올리기 전에 `pytest -m e2e`를 실행하고 결과를 PR 설명에 적습니다.
