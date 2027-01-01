@@ -137,7 +137,7 @@ def test_order_total_reflects_discount(
             eco_percent,
             rental_percent,
         )
-        # 할인 금액은 조회한 송장에서도 반올림되지 않은 값일 수 있어 센트 단위로 비교한다.
+        # 할인 금액은 반올림되지 않은 값일 수 있어(BUG-009, BUG-016) 센트 단위로 비교한다.
         assert to_cents(invoice.eco_discount_amount) == to_cents(eco_discount)
         assert to_cents(invoice.additional_discount_amount) == to_cents(rental_discount)
     # 주문 직후의 응답은 반올림되지 않는다(BUG-009). 최종 금액은 저장된 송장에서 정확히 비교한다.
@@ -258,3 +258,37 @@ def test_order_response_total_matches_fetched_invoice(
         pytest.fail(f"준비 단계 실패: 송장을 조회하지 못함 {detail_res.status}")
 
     assert created.total == InvoiceDetail.model_validate(detail_res.json()).total
+
+
+@allure.title("대여 할인 금액이 송장에 센트 단위로 저장됨")
+@known_bug("BUG-016")
+def test_rental_discount_is_stored_in_cents(
+    api: ApiClient,
+    customer: Account,
+    billing: dict[str, str],
+    cart_id: str,
+    discount_products: dict[str, ProductListItem],
+) -> None:
+    rental, regular = discount_products["rental"], discount_products["regular"]
+    # 15%가 센트로 나누어떨어지지 않아야 드러난다. 재고를 아끼려고 그런 수량 중 가장 적은 것을 쓴다.
+    subtotals = ((q, Decimal(str(rental.price)) + Decimal(str(regular.price)) * q) for q in range(1, 21))
+    quantity = next((q for q, subtotal in subtotals if subtotal * 15 % 1 != 0), None)
+    if quantity is None:
+        pytest.fail("준비 단계 실패: 할인 금액이 센트로 나누어떨어지지 않는 수량이 없음")
+    token = get_token(api, customer)
+    for product, count in ((rental, 1), (regular, quantity)):
+        if add_item(api, cart_id, product.id, count).status != 200:
+            pytest.fail("준비 단계 실패: 장바구니에 담지 못함")
+
+    res = place_order(api, token, cart_id, billing)
+    if res.status != 201:
+        pytest.fail(f"준비 단계 실패: 주문하지 못함 {res.status} {res.text()}")
+    detail_res = api.get(f"/invoices/{res.json()['id']}", headers=bearer(token))
+    if detail_res.status != 200:
+        pytest.fail(f"준비 단계 실패: 송장을 조회하지 못함 {detail_res.status}")
+    detail = InvoiceDetail.model_validate(detail_res.json())
+    if detail.additional_discount_percentage != 15:
+        pytest.fail(f"준비 단계 실패: 할인율이 {detail.additional_discount_percentage}")
+
+    discount = Decimal(str(detail.additional_discount_amount))
+    assert discount == to_cents(discount)

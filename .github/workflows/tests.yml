@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 코드를 바꾸지 않아도 대상 사이트는 바뀌므로 하루 한 번 실행한다(docs/decisions/0011-daily-api-and-public-report.md).
+  schedule:
+    - cron: '20 22 * * *' # 07:20 KST. GitHub 사정에 따라 늦게 시작할 수 있다.
+  workflow_dispatch:
 
 # 같은 브랜치(PR)에 새로 push하면 이전 실행을 취소한다.
 concurrency:
@@ -44,6 +48,8 @@ jobs:
   test:
     needs: static-checks
     runs-on: ubuntu-latest
+    outputs:
+      pages-artifact: ${{ steps.pages.outputs.artifact_id }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -79,3 +85,25 @@ jobs:
           name: allure-report
           path: allure-report/index.html
           retention-days: 14
+      # main의 결과만 공개한다. 실패한 결과도 그대로 올린다.
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        id: pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: allure-report
+
+  # 최신 리포트를 GitHub Pages에 올린다. 리포트를 만들지 못했으면 이전 리포트를 그대로 둔다.
+  publish-report:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.pages-artifact != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write # 배포 요청이 이 워크플로에서 왔는지 GitHub Pages가 확인하는 데 쓴다
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

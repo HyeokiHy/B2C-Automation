@@ -1,5 +1,6 @@
 """가입 API: POST /users/register"""
 
+import secrets
 from collections.abc import Callable
 
 import allure
@@ -7,6 +8,7 @@ import pytest
 
 from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
+from toolshop.masking import PASSWORD_PREFIX
 from toolshop.schemas import RegisteredUser
 from toolshop.users import Account, registration_data
 
@@ -54,7 +56,7 @@ def test_missing_required_fields_return_error_per_field(api: ApiClient) -> None:
 @pytest.mark.parametrize(
     ("password", "errors"),
     [
-        pytest.param("Aa1#", ["The password field must be at least 8 characters."], id="too-short"),
+        pytest.param("Qa#1xvK", ["The password field must be at least 8 characters."], id="7-chars"),
         pytest.param(
             "password",
             [
@@ -76,6 +78,17 @@ def test_invalid_password_is_rejected_with_reason(api: ApiClient, password: str,
 
     assert res.status == 422
     assert res.json() == {"password": errors}
+
+
+@allure.title("최소 길이인 8자 비밀번호로 가입할 수 있음")
+def test_password_with_minimum_length_is_accepted(api: ApiClient, delete_later: Callable[[str], None]) -> None:
+    password = f"{PASSWORD_PREFIX}{secrets.token_hex(2)}"  # 유출된 비밀번호로 거부되지 않게 매번 새로 만든다
+    assert len(password) == 8
+
+    res = api.post("/users/register", data=registration_data(password=password))
+
+    assert res.status == 201, res.text()
+    delete_later(RegisteredUser.model_validate(res.json()).id)
 
 
 # raises: 거부하지 않은 경우(AssertionError)만 알려진 결함으로 본다. 서버 오류 등은 그대로 실패한다.
