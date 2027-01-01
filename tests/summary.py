@@ -11,7 +11,15 @@ from tests.known_bugs import KNOWN_BUGS, KnownBug
 SITE_ERROR = re.compile(r"APIRequestContext\.\w+: |net::ERR_|status=5\d\d|(?:실패|응답|못함):? 5\d\d\b")
 
 
-def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str, KnownBug] = KNOWN_BUGS) -> str:
+RESET_NOTICE = "실행 중에 정각이 지나 데모 데이터가 초기화됐습니다. 401이나 404로 실패했다면 그 영향일 수 있습니다."
+
+
+def build_summary(
+    stats: Mapping[str, Sequence[object]],
+    known_bugs: Mapping[str, KnownBug] = KNOWN_BUGS,
+    *,
+    data_reset: bool = False,
+) -> str:
     """stats는 pytest가 결과별로 모은 목록이다. 비밀 값이 섞일 수 있는 오류 메시지는 넣지 않는다."""
     reports = {
         name: [r for r in stats.get(name, []) if isinstance(r, pytest.TestReport | pytest.CollectReport)]
@@ -32,6 +40,8 @@ def build_summary(stats: Mapping[str, Sequence[object]], known_bugs: Mapping[str
         "|---|---|---|---|",
         f"| {' | '.join(map(str, counts))} |",
     ]
+    if data_reset and broken:
+        lines += ["", RESET_NOTICE]
     if others:
         lines += ["", "### 실패", "", *(f"- `{r.nodeid}`" for r in others)]
     if site_errors:

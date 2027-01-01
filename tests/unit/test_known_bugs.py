@@ -1,10 +1,14 @@
 """알려진 결함 목록과 실행 결과 요약."""
 
+import subprocess
+import sys
+from pathlib import Path
+
 import allure
 import pytest
 
 from tests.known_bugs import KnownBug, parse
-from tests.summary import build_summary
+from tests.summary import RESET_NOTICE, build_summary
 
 pytestmark = allure.feature("테스트 도구")
 
@@ -94,3 +98,52 @@ def test_summary_separates_site_errors_from_other_failures(message: str, is_site
 
     assert ("### 사이트가 응답하지 않거나 5xx를 돌려준 실패" in summary) == is_site_error
     assert ("### 실패" in summary) != is_site_error
+
+
+@allure.title("실패가 있고 실행 중에 데이터가 초기화됐을 때만 요약에서 알림")
+def test_summary_mentions_data_reset_only_with_failures() -> None:
+    failed = {"failed": [report("test_a", longrepr="assert 401 == 200")]}
+
+    assert RESET_NOTICE in build_summary(failed, BUGS, data_reset=True)
+    assert RESET_NOTICE not in build_summary(failed, BUGS)
+    assert RESET_NOTICE not in build_summary({"passed": [report("test_a")]}, BUGS, data_reset=True)
+
+
+@allure.title("결함 테스트는 마지막 확인에서 실패할 때만 결함 재현으로 처리됨")
+def test_known_bug_is_reproduced_only_when_test_body_fails(tmp_path: Path) -> None:
+    (tmp_path / "conftest.py").write_text("from tests.known_bugs import pytest_runtest_setup\n")
+    (tmp_path / "test_sample.py").write_text(
+        """
+import pytest
+from tests.known_bugs import known_bug
+
+@pytest.fixture
+def products():
+    assert 500 == 200, "상품 조회 실패"
+
+@known_bug("BUG-001")
+def test_setup_fails(products):
+    pass
+
+@known_bug("BUG-001")
+def test_bug_is_reproduced():
+    assert False
+"""
+    )
+
+    root = Path(__file__).parents[2]
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-rA",
+        "-p",
+        "no:cacheprovider",
+        "--rootdir",
+        str(tmp_path),
+        str(tmp_path),
+    ]
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
+
+    assert "Failed: 준비 단계 실패: 상품 조회 실패" in result.stdout
+    assert "1 xfailed, 1 error" in result.stdout

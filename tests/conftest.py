@@ -4,6 +4,7 @@ import os
 import platform
 import warnings
 from collections.abc import Callable, Generator, Iterator
+from datetime import datetime
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -11,10 +12,12 @@ from typing import Any
 import pytest
 from playwright.sync_api import Playwright
 
-from tests.summary import build_summary
+from tests.known_bugs import pytest_runtest_setup  # noqa: F401  # pytest가 이 파일에서 찾아 실행한다
+from tests.summary import RESET_NOTICE, build_summary
 from toolshop.api import ApiClient
 from toolshop.carts import create_cart
 from toolshop.config import ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, BASE_URL
+from toolshop.demo_reset import E2E_RUN_MINUTES, crossed_reset, seconds_until_safe
 from toolshop.invoices import find_billing_address
 from toolshop.masking import mask_exception
 from toolshop.products import SINGLE_ITEM_PRODUCT, ProductPage, get_page, is_in_stock
@@ -22,10 +25,19 @@ from toolshop.schemas import ProductListItem
 from toolshop.users import Account, AdminClient, AdminError, register
 
 CREATED_USERS = pytest.StashKey[list[str]]()
+STARTED_AT = pytest.StashKey[datetime]()
 
 
 def pytest_configure(config: pytest.Config) -> None:
     config.stash[CREATED_USERS] = []
+    config.stash[STARTED_AT] = datetime.now()
+
+
+def pytest_report_header() -> str | None:
+    """초기화 시간대에 직접 실행하면 알린다. 한두 개만 실행하는 경우도 있어 기다리지는 않는다."""
+    if seconds_until_safe(datetime.now(), E2E_RUN_MINUTES):
+        return "주의: 데모 데이터가 매시 정각에 초기화됩니다. 지금 시작한 API·E2E 테스트는 실패할 수 있습니다."
+    return None
 
 
 def is_worker(config: pytest.Config) -> bool:
@@ -76,11 +88,14 @@ def write_environment(config: pytest.Config) -> None:
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
-    """GitHub Actions에서 실행하면 결과 요약을 실행 화면에 남긴다."""
+    """실행 중 데이터가 초기화됐으면 알리고, GitHub Actions에서는 결과 요약을 실행 화면에 남긴다."""
+    data_reset = crossed_reset(config.stash[STARTED_AT], datetime.now())
+    if data_reset and (terminalreporter.stats.get("failed") or terminalreporter.stats.get("error")):
+        terminalreporter.write_line(RESET_NOTICE, yellow=True)
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path and not is_worker(config):
         with Path(path).open("a", encoding="utf-8") as file:
-            file.write(build_summary(terminalreporter.stats))
+            file.write(build_summary(terminalreporter.stats, data_reset=data_reset))
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

@@ -1,38 +1,50 @@
 """E2E 정기 실행 스크립트. 예약 등록과 알림은 macOS 기능이라 여기서 확인하지 않는다."""
 
 import plistlib
-from datetime import datetime
+import subprocess
+from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import allure
 import pytest
 
+from scripts import scheduled_e2e
 from scripts.scheduled_e2e import (
     build_plist,
     in_protected_folder,
     make_report,
     remove_old_reports,
     result_message,
-    seconds_until_safe,
 )
 
 pytestmark = allure.feature("테스트 도구")
 
 
-@allure.title("데이터 초기화 시간대에는 끝날 때까지 기다림 [{param_id}]")
-@pytest.mark.parametrize(
-    ("minute", "second", "expected"),
-    [
-        pytest.param(51, 59, 0, id="before"),
-        pytest.param(52, 0, 13 * 60, id="reset-from"),
-        pytest.param(59, 30, 5 * 60 + 30, id="just-before-hour"),
-        pytest.param(0, 0, 5 * 60, id="on-the-hour"),
-        pytest.param(4, 59, 1, id="almost-safe"),
-        pytest.param(5, 0, 0, id="after"),
-    ],
-)
-def test_run_waits_until_hourly_reset_is_over(minute: int, second: int, expected: int) -> None:
-    assert seconds_until_safe(datetime(2026, 1, 31, 10, minute, second)) == expected
+@allure.title("네트워크 연결을 기다리다 초기화 시간대가 되면 끝난 뒤에 시작함")
+def test_run_checks_reset_time_after_waiting_for_network(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [datetime(2026, 1, 31, 10, 51)]  # 깨어났을 때는 시작해도 되는 시각
+    started: list[datetime] = []
+
+    def pass_time(seconds: float) -> bool:
+        clock[0] += timedelta(seconds=seconds)
+        return True
+
+    def start_pytest(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+        started.append(clock[0])
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(scheduled_e2e, "datetime", SimpleNamespace(now=lambda: clock[0]))
+    monkeypatch.setattr(scheduled_e2e, "time", SimpleNamespace(sleep=pass_time))
+    monkeypatch.setattr(scheduled_e2e, "wait_for_site", lambda: pass_time(4 * 60))
+    monkeypatch.setattr(scheduled_e2e, "subprocess", SimpleNamespace(run=start_pytest))
+    monkeypatch.setattr(scheduled_e2e, "make_report", lambda *args: None)
+    monkeypatch.setattr(scheduled_e2e, "notify", lambda message: None)
+    monkeypatch.setattr(scheduled_e2e, "REPORTS", tmp_path)
+
+    scheduled_e2e.run()
+
+    assert started == [datetime(2026, 1, 31, 11, 5)]
 
 
 @allure.title("알림에 결과별 개수나 실행하지 못한 이유가 나옴 [{param_id}]")

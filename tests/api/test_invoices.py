@@ -5,7 +5,7 @@
 """
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import allure
 import pytest
@@ -14,6 +14,7 @@ from tests.known_bugs import known_bug
 from toolshop.api import ApiClient
 from toolshop.carts import add_item
 from toolshop.invoices import place_order
+from toolshop.products import ProductPage, get_all, get_page, is_in_stock
 from toolshop.schemas import (
     CreatedInvoice,
     ErrorResponse,
@@ -27,8 +28,8 @@ from toolshop.users import Account, bearer, get_token
 pytestmark = [pytest.mark.api, allure.feature("주문")]
 
 
-def to_cents(amount: float) -> Decimal:
-    return Decimal(str(amount)).quantize(Decimal("0.01"))
+def to_cents(amount: float | Decimal) -> Decimal:
+    return Decimal(str(amount)).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,66 @@ def test_order_creates_invoice_with_correct_amount_and_address(
         assert invoice.model_dump(include=set(billing)) == billing
         assert Decimal(str(invoice.total)) == order.total
         assert {line.product_id: (line.quantity, line.unit_price) for line in invoice.invoicelines} == order.lines
+
+
+@pytest.fixture
+def discount_products(api: ApiClient, products_to_order: list[ProductListItem]) -> dict[str, ProductListItem]:
+    """할인 조건을 만드는 상품: 친환경, 대여, 둘 다 아닌 일반 상품."""
+    listed = [p for p in get_all(api, "/products", ProductPage) if p.in_stock and p.is_eco_friendly and not p.is_rental]
+    # 주문하면 재고가 줄어든다. 장바구니 화면 테스트는 앞쪽 상품을 쓰므로 뒤에서부터 고른다.
+    eco = next((p for p in reversed(listed) if is_in_stock(api, p.id)), None)
+    # 대여 상품은 기본 목록에 나오지 않고, 살 수 있어도 재고가 없다고 나온다.
+    rentals = get_page(api, "/products", ProductPage, is_rental="true").data
+    rental = next((p for p in rentals if p.is_rental and not p.is_eco_friendly), None)
+    assert eco, "살 수 있는 친환경 상품이 없음"
+    assert rental, "친환경이 아닌 대여 상품이 없음"
+    return {"eco": eco, "rental": rental, "regular": products_to_order[2]}
+
+
+@allure.title("할인 조건에 맞는 주문만 할인된 금액으로 송장이 만들어짐 [{param_id}]")
+@pytest.mark.parametrize(
+    ("bought", "eco_percent", "rental_percent"),
+    [
+        pytest.param({"eco": 2, "regular": 1}, 5, 0, id="eco-over-half"),
+        pytest.param({"eco": 1, "regular": 1}, 0, 0, id="eco-half"),
+        pytest.param({"rental": 1, "regular": 1}, 0, 15, id="rental-and-regular"),
+        pytest.param({"rental": 1}, 0, 0, id="rental-only"),
+    ],
+)
+def test_order_total_reflects_discount(
+    api: ApiClient,
+    customer: Account,
+    billing: dict[str, str],
+    cart_id: str,
+    discount_products: dict[str, ProductListItem],
+    bought: dict[str, int],
+    eco_percent: int,
+    rental_percent: int,
+) -> None:
+    for kind, quantity in bought.items():
+        assert add_item(api, cart_id, discount_products[kind].id, quantity).status == 200
+    subtotal = sum((Decimal(str(discount_products[k].price)) * q for k, q in bought.items()), Decimal(0))
+    eco_discount, rental_discount = subtotal * eco_percent / 100, subtotal * rental_percent / 100
+    token = get_token(api, customer)
+
+    res = place_order(api, token, cart_id, billing)
+
+    assert res.status == 201, res.text()
+    created = CreatedInvoice.model_validate(res.json())
+    detail_res = api.get(f"/invoices/{created.id}", headers=bearer(token))
+    assert detail_res.status == 200, detail_res.text()
+    detail = InvoiceDetail.model_validate(detail_res.json())
+    for invoice in (created, detail):
+        assert (invoice.eco_discount_percentage, invoice.additional_discount_percentage or 0) == (
+            eco_percent,
+            rental_percent,
+        )
+        # 할인 금액은 조회한 송장에서도 반올림되지 않은 값일 수 있어 센트 단위로 비교한다.
+        assert to_cents(invoice.eco_discount_amount) == to_cents(eco_discount)
+        assert to_cents(invoice.additional_discount_amount) == to_cents(rental_discount)
+    # 주문 직후의 응답은 반올림되지 않는다(BUG-009). 최종 금액은 저장된 송장에서 정확히 비교한다.
+    assert Decimal(str(detail.subtotal)) == subtotal
+    assert Decimal(str(detail.total)) == to_cents(subtotal - eco_discount - rental_discount)
 
 
 @allure.title("다른 사용자의 송장은 조회할 수 없음")

@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from toolshop.config import API_URL, BASE_URL
+from toolshop.demo_reset import E2E_RUN_MINUTES, seconds_until_safe
 
 ROOT = Path(__file__).parents[1]
 REPORTS = ROOT / "reports"
@@ -29,21 +30,6 @@ ALLURE = "allure@3.34.1"
 
 LABEL = "io.github.hyeokihy.b2c-automation.e2e"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-
-# 데모 데이터가 매시 정각에 초기화된다. 실행에 약 3분이 걸리므로 이 시간대에는 시작하지 않는다.
-RESET_FROM_MINUTE = 52
-RESET_UNTIL_MINUTE = 5
-
-
-def seconds_until_safe(now: datetime) -> int:
-    """데이터 초기화 시간대를 벗어날 때까지 기다릴 시간."""
-    if now.minute >= RESET_FROM_MINUTE:
-        minutes = 60 - now.minute + RESET_UNTIL_MINUTE
-    elif now.minute < RESET_UNTIL_MINUTE:
-        minutes = RESET_UNTIL_MINUTE - now.minute
-    else:
-        return 0
-    return minutes * 60 - now.second
 
 
 def wait_for_site(timeout: float = 300) -> bool:
@@ -92,12 +78,13 @@ def notify(message: str) -> None:
 
 
 def run() -> int:
-    if wait := seconds_until_safe(datetime.now()):
-        print(f"데이터 초기화 시간을 피해 {wait // 60 + 1}분 뒤에 시작합니다.")
-        time.sleep(wait)
+    # 연결을 기다리는 동안에도 시간이 흐르므로, 초기화 시간은 연결된 뒤에 확인한다.
     if not wait_for_site():
         notify("사이트에 연결되지 않아 실행하지 않았습니다")
         return 1
+    if wait := seconds_until_safe(datetime.now(), E2E_RUN_MINUTES):
+        print(f"데이터 초기화 시간을 피해 {wait // 60 + 1}분 뒤에 시작합니다.")
+        time.sleep(wait)
 
     result = REPORTS / datetime.now().strftime("%Y-%m-%d_%H%M")
     result.mkdir(parents=True, exist_ok=True)

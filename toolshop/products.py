@@ -11,7 +11,7 @@ SINGLE_ITEM_PRODUCT = "Thor Hammer"
 
 def get_page[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **params: str | int) -> Page[T]:
     res = api.get(path, params=params)
-    assert res.status == 200, res.text()
+    assert res.status == 200, f"상품 목록 조회 실패: {res.status} {res.text()}"
     return schema.model_validate(res.json())
 
 
@@ -27,5 +27,5 @@ def get_all[T: ProductBase](api: ApiClient, path: str, schema: type[Page[T]], **
 def is_in_stock(api: ApiClient, product_id: str) -> bool:
     """상품 상세의 재고. 목록과 상세는 따로 캐시되어 잠시 다를 수 있다(docs/api-behaviors.md)."""
     res = api.get(f"/products/{product_id}")
-    assert res.status == 200, res.text()
+    assert res.status == 200, f"상품 조회 실패: {res.status} {res.text()}"
     return ProductDetail.model_validate(res.json()).in_stock
