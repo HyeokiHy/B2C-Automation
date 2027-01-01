@@ -1,7 +1,7 @@
 """알려진 결함을 재현하는 테스트에 붙이는 표시. 결함 목록의 원본은 docs/known-bugs.md다."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +31,21 @@ def parse(document: str) -> dict[str, KnownBug]:
 
 
 KNOWN_BUGS = parse(DOCUMENT.read_text(encoding="utf-8"))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup(item: pytest.Item) -> Generator[None]:
+    """fixture에서 실패한 결함 테스트를 결함 재현이 아니라 실제 실패로 처리한다.
+
+    xfail은 준비 단계의 AssertionError도 예상한 실패로 본다. 그대로 두면 사이트 장애로 상품 조회가 실패해도
+    결함이 재현된 것으로 집계된다. 테스트 안의 준비 단계는 tests/e2e/helpers.py의 precondition()이 맡는다.
+    """
+    try:
+        return (yield)
+    except AssertionError as e:
+        if item.get_closest_marker("xfail") is None:
+            raise
+        pytest.fail(f"준비 단계 실패: {e}")
 
 
 def known_bug[F: Callable[..., None]](bug_id: str) -> Callable[[F], F]:
